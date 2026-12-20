@@ -3,6 +3,11 @@
 build/
 dist/
 
+# Python
+__pycache__/
+*.py[cod]
+*.spec
+
 # 运行时产物
 output/
 demo/

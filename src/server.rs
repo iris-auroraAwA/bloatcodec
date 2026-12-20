@@ -17,11 +17,6 @@ use crate::{engine, human, outln, ALGO_VERSION, APP_VERSION};
 
 /// 流式上传 / 压缩期间预留的磁盘安全余量。
 pub const DISK_RESERVE: u64 = 256 * 1024 * 1024;
-/// 默认目标体积上限（1 字节源文件 → 最高 536,870,912×）。
-pub const MAX_TARGET: u64 = 512 * 1024 * 1024;
-/// 前端“解锁上限”的硬顶（还受磁盘可用空间约束）。
-pub const HARD_MAX_TARGET: u64 = 8 * 1024 * 1024 * 1024;
-pub const MIN_TARGET: u64 = 1024 * 1024;
 pub const MAX_JOBS: usize = 40;
 
 const INDEX_HTML: &[u8] = include_bytes!("../web/index.html");
@@ -31,13 +26,10 @@ const APP_JS: &[u8] = include_bytes!("../web/app.js");
 pub struct ServeOptions {
     pub port: u16,
     pub no_browser: bool,
-    pub max_target: u64,
 }
 
 pub struct AppState {
     pub out_dir: PathBuf,
-    pub max_target: AtomicU64,
-    pub hard_max_target: AtomicU64,
     jobs: Mutex<Vec<Value>>,
     counter: AtomicU64,
 }
@@ -516,11 +508,9 @@ fn route(
                     "engine": "rust",
                     "outDir": state.out_dir.to_string_lossy(),
                     "maxUpload": limit,
-                    "maxTarget": state.max_target.load(Ordering::Relaxed),
-                    "defaultMaxTarget": MAX_TARGET,
-                    "hardMaxTarget": state.hard_max_target.load(Ordering::Relaxed),
-                    "maxSource": limit,
+                    "maxSource": limit / 2,
                     "freeDisk": free,
+                    "reserve": DISK_RESERVE,
                 });
                 respond_json(writer, 200, &payload)?;
                 return Ok(());
@@ -556,7 +546,6 @@ fn route(
                 handle_decompress(reader, writer, state, &query, content_length, expect_continue)
             }
             "/api/reveal" => handle_reveal(reader, writer, state, content_length, expect_continue),
-            "/api/config" => handle_config(reader, writer, state, content_length, expect_continue),
             "/api/clear" => {
                 state.jobs.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 respond_json(writer, 200, &json!({"ok": true}))?;
@@ -652,7 +641,6 @@ fn handle_compress(
         return api(400, "format 只能是 gz 或 zip");
     }
     let name = safe_name(q1(query, "name", "file.bin"), "file.bin");
-    let max_target = state.max_target.load(Ordering::Relaxed);
 
     let size_s = q1(query, "size", "");
     let ratio_s = q1(query, "ratio", "");
@@ -677,16 +665,10 @@ fn handle_compress(
     } else {
         return api(400, "需要提供 size 或 ratio");
     };
-    if target > max_target {
-        return api(
-            400,
-            format!("目标体积过大（上限 {}）", human(max_target)),
-        );
-    }
-
     fs::create_dir_all(&state.out_dir)?;
     let free = disk_free(&state.out_dir);
-    // 峰值磁盘占用：上传的源文件临时副本 + 输出文件（最坏情况约 源大小 + 目标）
+    // 体积与倍率没有固定上限，只受磁盘剩余空间约束：
+    // 峰值磁盘占用 = 上传的源文件临时副本 + 输出文件（最坏情况约 源大小 + 目标）
     let need = length
         .saturating_mul(2)
         .saturating_add(target)
@@ -973,74 +955,6 @@ fn handle_decompress(
     Ok(())
 }
 
-fn handle_config(
-    reader: &mut BufReader<TcpStream>,
-    writer: &mut TcpStream,
-    state: &Arc<AppState>,
-    content_length: Option<u64>,
-    expect_continue: bool,
-) -> Result<(), ConnError> {
-    let raw = read_body(reader, writer, content_length, expect_continue, 64 * 1024)?;
-    let payload: Value = serde_json::from_slice(&raw)
-        .map_err(|_| ConnError::Api(400, "请求格式无效".to_string()))?;
-    let val = payload.get("maxTarget").cloned().unwrap_or(Value::Null);
-    let new_max: i128 = match val {
-        Value::Null => 0,
-        Value::Number(n) => n
-            .as_i64()
-            .map(|v| v as i128)
-            .or_else(|| n.as_f64().map(|f| f as i128))
-            .unwrap_or(-1),
-        Value::String(s) => s.trim().parse::<i128>().unwrap_or(-1),
-        _ => return api(400, "maxTarget 参数无效"),
-    };
-
-    let hard_max = state.hard_max_target.load(Ordering::Relaxed);
-    if new_max < MIN_TARGET as i128 {
-        return api(400, format!("上限不能小于 {}", human(MIN_TARGET)));
-    }
-    if new_max > hard_max as i128 {
-        return api(400, format!("最高只能解锁到 {}", human(hard_max)));
-    }
-    let new_max = new_max as u64;
-
-    fs::create_dir_all(&state.out_dir)?;
-    let free = disk_free(&state.out_dir);
-    let need = new_max.saturating_mul(2).saturating_add(DISK_RESERVE);
-    if free < need {
-        return api(
-            400,
-            format!(
-                "磁盘剩余空间不足：解锁到 {} 至少需要 {} 可用（当前 {}）",
-                human(new_max),
-                human(need),
-                human(free)
-            ),
-        );
-    }
-
-    state.max_target.store(new_max, Ordering::Relaxed);
-    let max_upload = upload_limit(free);
-    outln!(
-        "[config] 目标上限 -> {}（1 字节源文件最高 {}×）",
-        human(new_max),
-        new_max
-    );
-    respond_json(
-        writer,
-        200,
-        &json!({
-            "ok": true,
-            "maxTarget": new_max,
-            "maxUpload": max_upload,
-            "defaultMaxTarget": MAX_TARGET,
-            "hardMaxTarget": hard_max,
-            "freeDisk": free,
-        }),
-    )?;
-    Ok(())
-}
-
 fn handle_reveal(
     reader: &mut BufReader<TcpStream>,
     writer: &mut TcpStream,
@@ -1102,11 +1016,8 @@ pub fn serve(opts: ServeOptions) -> i32 {
         return 1;
     };
 
-    let max_target = opts.max_target.max(MIN_TARGET);
     let state = Arc::new(AppState {
         out_dir: out_dir.clone(),
-        max_target: AtomicU64::new(max_target),
-        hard_max_target: AtomicU64::new(HARD_MAX_TARGET.max(max_target)),
         jobs: Mutex::new(Vec::new()),
         counter: AtomicU64::new(0),
     });
@@ -1114,15 +1025,7 @@ pub fn serve(opts: ServeOptions) -> i32 {
     let url = format!("http://127.0.0.1:{}/", port);
     outln!("BloatCodec {}（Rust · {}）已启动：{}", APP_VERSION, ALGO_VERSION, url);
     outln!("输出目录：{}", out_dir.display());
-    outln!(
-        "目标上限：{}（1 字节源文件最高 {}×；0 字节源文件 ∞）",
-        human(max_target),
-        max_target
-    );
-    outln!(
-        "前端可解锁至：{}（POST /api/config）",
-        human(HARD_MAX_TARGET.max(max_target))
-    );
+    outln!("体积 / 倍率 / 源文件大小均不设上限，只受磁盘剩余空间限制（预留 {}）", human(DISK_RESERVE));
     outln!("按 Ctrl+C 停止服务");
 
     if !opts.no_browser {

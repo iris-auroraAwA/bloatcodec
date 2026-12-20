@@ -9,8 +9,6 @@
     folder: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
     check: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
     cross: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    lock: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
-    unlock: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',
   };
 
   const MiB = 1024 ** 2;
@@ -21,12 +19,10 @@
     format: "gz",
     mode: "size",
     unit: 1048576,
-    maxTarget: 512 * 1024 * 1024,
-    defaultMaxTarget: 512 * 1024 * 1024,
-    hardMaxTarget: 8 * 1024 ** 3,
-    maxSource: 512 * 1024 * 1024,
-    maxUpload: 512 * 1024 * 1024,
+    maxSource: null,
+    maxUpload: null,
     freeDisk: null,
+    reserve: 256 * 1024 * 1024,
     busy: false,
   };
 
@@ -81,9 +77,16 @@
   }
 
   function capLabel(bytes) {
-    if (bytes % GiB === 0) return `${bytes / GiB} GB`;
-    if (bytes % MiB === 0) return `${Math.round(bytes / MiB)} MB`;
+    if (bytes >= GiB) return `${(bytes / GiB).toFixed(2)} GB`;
+    if (bytes >= MiB) return `${Math.round(bytes / MiB)} MB`;
     return fmtBytes(bytes);
+  }
+
+  // 当前文件 + 磁盘剩余空间允许的最大目标体积（与后端一致：2×源文件 + 目标 + 256 MiB 预留）
+  function targetLimit() {
+    if (state.freeDisk === null || state.freeDisk === undefined) return Infinity;
+    const src = state.file ? state.file.size : 0;
+    return Math.max(0, state.freeDisk - state.reserve - src * 2);
   }
 
   function renderSizePresets() {
@@ -94,25 +97,29 @@
       { bytes: 8 * MiB, label: "8 MB" },
       { bytes: 64 * MiB, label: "64 MB" },
       { bytes: 256 * MiB, label: "256 MB" },
+      { bytes: 512 * MiB, label: "512 MB" },
+      { bytes: 1 * GiB, label: "1 GB" },
+      { bytes: 2 * GiB, label: "2 GB" },
+      { bytes: 4 * GiB, label: "4 GB" },
+      { bytes: 8 * GiB, label: "8 GB" },
     ];
-    for (const gb of [1, 2, 4, 8, 16]) {
-      const bytes = gb * GiB;
-      if (bytes < state.maxTarget) items.push({ bytes, label: `${gb} GB` });
+    const limit = targetLimit();
+    if (Number.isFinite(limit) && limit >= 1 * MiB) {
+      items.push({ bytes: Math.floor(limit), label: capLabel(limit), max: true });
     }
-    items.push({ bytes: state.maxTarget, label: capLabel(state.maxTarget), max: true });
     wrap.innerHTML = items.map((it) => (
-      `<button type="button" class="${it.max ? "max" : ""}" data-bytes="${it.bytes}">${it.label}${it.max ? " <em>极限</em>" : ""}</button>`
+      `<button type="button" class="${it.max ? "max" : ""}" data-bytes="${it.bytes}">${it.label}${it.max ? " <em>磁盘极限</em>" : ""}</button>`
     )).join("");
   }
 
   function applySizePreset(bytes) {
     let value;
     let unit;
-    if (bytes % GiB === 0) {
-      value = bytes / GiB;
+    if (bytes >= GiB) {
+      value = Math.floor((bytes / GiB) * 100) / 100;
       unit = "GB";
     } else {
-      value = +(bytes / MiB).toFixed(3);
+      value = Math.floor((bytes / MiB) * 1000) / 1000;
       unit = "MB";
     }
     $("#target-value").value = value;
@@ -121,107 +128,16 @@
     updateEstimate();
   }
 
-  function syncUnlockChips() {
-    const input = $("#unlock-custom-gb");
-    const val = input ? parseFloat(input.value) : NaN;
-    $$("#unlock-options button").forEach((b) => b.classList.toggle("active", Number(b.dataset.gb) === val));
-  }
-
-  function updateUnlockHint() {
-    const hint = $("#unlock-hint");
-    if (!hint) return;
-    const freeText = state.freeDisk !== null && state.freeDisk !== undefined ? ` · 磁盘可用 ${fmtBytes(state.freeDisk)}` : "";
-    hint.textContent = `当前上限 ${fmtBytes(state.maxTarget)} · 硬上限 ${fmtBytes(state.hardMaxTarget)}${freeText} · 解锁到 X 需要约 2×X 的可用空间`;
-    const relock = $("#btn-relock");
-    if (relock) relock.disabled = state.maxTarget === state.defaultMaxTarget;
-    const input = $("#unlock-custom-gb");
-    if (input) input.max = String(state.hardMaxTarget / GiB);
-  }
-
-  function renderUnlockOptions() {
-    const wrap = $("#unlock-options");
-    if (!wrap) return;
-    const caps = [1, 2, 4, 8, 16].filter((g) => g * GiB <= state.hardMaxTarget);
-    wrap.innerHTML = caps.map((g) => `<button type="button" data-gb="${g}">${g} GiB</button>`).join("");
-    syncUnlockChips();
-  }
-
-  function updateLimitUI(maxTarget, meta = {}) {
-    state.maxTarget = maxTarget;
-    if (meta.hardMaxTarget) state.hardMaxTarget = meta.hardMaxTarget;
-    if (meta.freeDisk !== undefined && meta.freeDisk !== null) state.freeDisk = meta.freeDisk;
-
-    const ratioEl = $("#max-ratio");
-    const sizeEl = $("#max-target-size");
-    if (ratioEl) ratioEl.textContent = `${fmtInt(maxTarget)}×`;
-    if (sizeEl) sizeEl.textContent = fmtBytes(maxTarget);
-
-    const unlocked = maxTarget > state.defaultMaxTarget;
-    const btn = $("#btn-unlock");
-    if (btn) {
-      btn.classList.toggle("unlocked", unlocked);
-      btn.innerHTML = `${unlocked ? ICON.unlock : ICON.lock}<span>${unlocked ? "上限已解锁" : "解锁上限"}</span>`;
-      const panel = $("#unlock-panel");
-      btn.setAttribute("aria-expanded", String(!!panel && !panel.classList.contains("hidden")));
+  function updateLimitUI(info = {}) {
+    if (info.freeDisk !== undefined && info.freeDisk !== null) state.freeDisk = info.freeDisk;
+    if (info.maxSource) state.maxSource = info.maxSource;
+    if (info.maxUpload) state.maxUpload = info.maxUpload;
+    if (info.reserve) state.reserve = info.reserve;
+    const freeEl = $("#free-disk");
+    if (freeEl) {
+      freeEl.textContent = state.freeDisk !== null && state.freeDisk !== undefined ? fmtBytes(state.freeDisk) : "—";
     }
-    const note = $("#limit-note");
-    if (note) note.classList.toggle("unlocked", unlocked);
-
     renderSizePresets();
-    renderUnlockOptions();
-    updateUnlockHint();
-  }
-
-  function toggleUnlockPanel(open) {
-    const panel = $("#unlock-panel");
-    const btn = $("#btn-unlock");
-    if (!panel) return;
-    const willOpen = open === undefined ? panel.classList.contains("hidden") : open;
-    panel.classList.toggle("hidden", !willOpen);
-    if (btn) btn.setAttribute("aria-expanded", String(willOpen));
-    if (willOpen) {
-      updateUnlockHint();
-      syncUnlockChips();
-    }
-  }
-
-  async function applyUnlock(gb) {
-    if (!Number.isFinite(gb) || gb <= 0) {
-      toast("请输入有效的上限值", "error");
-      return;
-    }
-    const bytes = Math.round(gb * GiB);
-    if (bytes < MiB) {
-      toast("上限不能小于 1 MiB", "error");
-      return;
-    }
-    if (bytes > state.hardMaxTarget) {
-      toast(`最高只能解锁到 ${fmtBytes(state.hardMaxTarget)}`, "error");
-      return;
-    }
-    const buttons = $$("#unlock-panel button");
-    buttons.forEach((b) => { b.disabled = true; });
-    try {
-      const res = await fetch("/api/config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ maxTarget: bytes }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || `服务返回 ${res.status}`);
-      state.maxUpload = data.maxUpload || state.maxUpload;
-      updateLimitUI(data.maxTarget, { hardMaxTarget: data.hardMaxTarget, freeDisk: data.freeDisk });
-      updateEstimate();
-      toggleUnlockPanel(false);
-      toast(bytes === state.defaultMaxTarget
-        ? `已恢复默认上限 ${fmtBytes(bytes)}`
-        : `已解锁上限至 ${fmtBytes(bytes)} · 1 字节文件最高 ${fmtInt(bytes)}×`, "ok");
-    } catch (err) {
-      toast(`解锁失败：${err.message || err}`, "error");
-    } finally {
-      $$("#unlock-panel button").forEach((b) => { b.disabled = false; });
-      updateUnlockHint();
-    }
   }
 
   function updateEstimate() {
@@ -229,6 +145,7 @@
     const txt = $("#estimate-text");
     const btn = $("#btn-compress");
     const target = targetBytes();
+    const limit = targetLimit();
     let text = "";
     let warn = false;
 
@@ -246,8 +163,11 @@
     } else if (!(target > 0)) {
       text = state.mode === "size" ? "请输入大于 0 的目标体积" : "请输入大于 0 的膨胀倍率";
       warn = true;
-    } else if (target > state.maxTarget) {
-      text = `目标 ${fmtBytes(target)} 超过单次上限 ${fmtBytes(state.maxTarget)}`;
+    } else if (state.file && limit <= 0) {
+      text = `磁盘可用空间不足（当前 ${state.freeDisk !== null ? fmtBytes(state.freeDisk) : "—"}），压缩需预留 2×源文件 + ${fmtBytes(state.reserve)}`;
+      warn = true;
+    } else if (target > limit) {
+      text = `目标 ${fmtBytes(target)} 超过磁盘可用空间允许的上限 ${fmtBytes(limit)}（磁盘可用 ${fmtBytes(state.freeDisk)}，需预留 2×源文件 + ${fmtBytes(state.reserve)}）`;
       warn = true;
     } else if (!state.file) {
       text = `预计输出约 ${fmtBytes(target)} · 选择文件后计算膨胀倍率`;
@@ -257,12 +177,12 @@
       const ratio = target / state.file.size;
       text = `预计输出约 ${fmtBytes(target)} · 膨胀约 ${fmtRatio(ratio)}×`;
       if (target < state.file.size) text += "（目标小于源文件，将按实际压缩结果输出）";
-      if (target === state.maxTarget) text += " · 已达当前上限";
+      if (Number.isFinite(limit) && limit - target < 64 * MiB) text += " · 已达磁盘可用极限";
     }
 
     txt.textContent = text;
     box.classList.toggle("warn", warn);
-    btn.disabled = !(state.file && !state.busy && target > 0 && target <= state.maxTarget);
+    btn.disabled = !(state.file && !state.busy && target > 0 && target <= limit);
   }
 
   function setBusy(flag) {
@@ -277,8 +197,8 @@
 
   function pickFile(file) {
     if (!file) return;
-    if (file.size > state.maxSource) {
-      toast(`文件太大（${fmtBytes(file.size)}），上限 ${fmtBytes(state.maxSource)}`, "error");
+    if (state.maxSource !== null && state.maxSource !== undefined && file.size > state.maxSource) {
+      toast(`文件太大（${fmtBytes(file.size)}），当前磁盘空间最多支持约 ${fmtBytes(state.maxSource)}`, "error");
       return;
     }
     state.file = file;
@@ -286,6 +206,7 @@
     $("#file-size").textContent = fmtBytes(file.size);
     $("#drop-compress").classList.add("hidden");
     $("#file-chip").classList.remove("hidden");
+    renderSizePresets();
     updateEstimate();
   }
 
@@ -294,6 +215,7 @@
     $("#file-chip").classList.add("hidden");
     $("#drop-compress").classList.remove("hidden");
     $("#file-compress").value = "";
+    renderSizePresets();
     updateEstimate();
   }
 
@@ -569,23 +491,6 @@
     if (btn) applySizePreset(Number(btn.dataset.bytes));
   });
 
-  $("#btn-unlock").addEventListener("click", () => toggleUnlockPanel());
-  $("#btn-unlock-close").addEventListener("click", () => toggleUnlockPanel(false));
-  $("#unlock-options").addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-gb]");
-    if (!btn) return;
-    const gb = Number(btn.dataset.gb);
-    $("#unlock-custom-gb").value = gb;
-    syncUnlockChips();
-    applyUnlock(gb);
-  });
-  $("#unlock-custom-gb").addEventListener("input", syncUnlockChips);
-  $("#unlock-custom-gb").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") applyUnlock(parseFloat($("#unlock-custom-gb").value));
-  });
-  $("#btn-apply-unlock").addEventListener("click", () => applyUnlock(parseFloat($("#unlock-custom-gb").value)));
-  $("#btn-relock").addEventListener("click", () => applyUnlock(state.defaultMaxTarget / GiB));
-
   $$("#presets-ratio button").forEach((btn) => btn.addEventListener("click", () => {
     $("#ratio-value").value = btn.dataset.ratio;
     updateEstimate();
@@ -639,7 +544,7 @@
 
   // ---------- 初始化 ----------
 
-  updateLimitUI(state.maxTarget);
+  updateLimitUI();
   updateEstimate();
   loadHistory();
 
@@ -647,19 +552,21 @@
     .then((res) => res.json())
     .then((info) => {
       if (info && info.ok) {
-        state.maxUpload = info.maxUpload || state.maxUpload;
-        if (info.maxSource) state.maxSource = info.maxSource;
-        if (info.defaultMaxTarget) state.defaultMaxTarget = info.defaultMaxTarget;
+        const isRust = info.engine === "rust";
+        const engName = isRust ? "Rust 原生引擎" : "Python 引擎";
+        const verEl = $("#app-version");
+        if (verEl && info.version) verEl.textContent = `v${info.version}`;
+        const engEl = $("#engine-label");
+        if (engEl) engEl.textContent = engName;
+        const footEl = $("#foot-engine");
+        if (footEl) footEl.textContent = engName;
         const pill = $("#engine-status");
         if (pill) {
           pill.classList.remove("offline");
-          pill.innerHTML = `<i></i>${info.engine === "rust" ? "Rust 引擎在线" : "引擎在线"}`;
+          pill.innerHTML = `<i></i>${isRust ? "Rust 引擎在线" : "Python 引擎在线"}`;
           if (info.version) pill.title = `BloatCodec ${info.version}${info.algorithm ? " · " + info.algorithm : ""}`;
         }
-        updateLimitUI(info.maxTarget || state.maxTarget, {
-          hardMaxTarget: info.hardMaxTarget,
-          freeDisk: info.freeDisk,
-        });
+        updateLimitUI(info);
         updateEstimate();
       }
     })

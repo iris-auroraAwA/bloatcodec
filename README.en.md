@@ -10,7 +10,9 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 
 **v2.0.0: rewritten in Rust** — a single native executable of about 1.2 MB (the v1 PyInstaller bundle was 8.5 MB), zero runtime dependencies, instant startup. The algorithm (BC-1), HTTP API and web UI remain compatible.
 
-**v2.1.0: files of any size** — the 512 MiB source limit is gone: upload, compression, verification and extraction are all streamed, so the source size is bounded only by free disk space; ZIP mode switches to ZIP64 automatically for sources ≥ 4 GiB.
+**v2.1.0: files of any size + no target/ratio caps** — source size, target size and bloat ratio all have no fixed limit: upload, compression, verification and extraction are fully streamed and bounded only by free disk space; ZIP mode switches to ZIP64 automatically for sources ≥ 4 GiB.
+
+**Python 1.1.0** — the Python edition under `python/` is upgraded in parallel: streaming for any size, ZIP64, no target/ratio caps, and it shares the same front end with the Rust build (the version badge and engine name are filled dynamically from `/api/status`).
 
 ![Screenshot](docs/screenshot.png)
 
@@ -47,11 +49,15 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 | Windows 10/11 x64 (GUI) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-Windows-x64.exe) | Double-click (no console window opens); the browser UI opens automatically. Click "退出应用" (Quit) in the top-right corner to exit |
 | Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
 | macOS 11+ (universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-latest`. Unzip and double-click; it is unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
-| Any platform (source) | Repository source | `cargo build --release` (requires a stable Rust toolchain); binaries land in `target/release/` |
+| Windows 10/11 x64 (Python 1.1.0 GUI) | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-Windows-x64.exe) | Python 1.1.0 single-file exe (PyInstaller, 8.6 MB); double-click to run, no local Python required; accepts `serve --no-browser` and other flags |
+| macOS 11+ (Python 1.1.0 native `.app`) | [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS-native.zip) | Native `.app` built with PyInstaller by GitHub Actions on `macos-latest`, bundled Python runtime included |
+| macOS 11+ (Python 1.1.0 lightweight launcher) | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS.zip) | Launcher script + source (67 KB), needs `python3` on the machine; output goes to `~/BloatCodec/output` |
+| Any platform (Rust source) | Repository source | `cargo build --release` (requires a stable Rust toolchain); binaries land in `target/release/` |
+| Any platform (Python source) | `python/` | `python python/app.py` or `python python/bloatcodec.py compress ...` (Python 3.9+, standard library only) |
 
-> **About the macOS build**: `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon) and no longer needs Python installed. It is not notarized or signed by Apple; if Gatekeeper blocks the first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
+> **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon) and needs no Python; Python 1.1.0 ships both a native `.app` (PyInstaller, bundled Python) and a lightweight launcher (needs local `python3`). None of the macOS packages are notarized or signed by Apple; if Gatekeeper blocks the first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
 >
-> **v1.0.0 (Python edition)**: still available from the [v1.0.0 Release](https://github.com/iris-auroraAwA/bloatcodec/releases/tag/v1.0.0); its source is under the `v1.0.0` git tag.
+> **v1.0.0 (old Python edition)**: still available from the [v1.0.0 Release](https://github.com/iris-auroraAwA/bloatcodec/releases/tag/v1.0.0); its source is under the `v1.0.0` git tag. Python 1.1.0 source lives in `python/` and is published on the [v1.1.0 Release](https://github.com/iris-auroraAwA/bloatcodec/releases/tag/v1.1.0).
 
 ## What's new in 2.0
 
@@ -76,7 +82,10 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 - **In-place ZIP prefix shift**: the zip archive is written first as a stream, then moved backwards by `pad` bytes inside the output file to make room for the prefix filler — no in-memory archive and no temporary copy.
 - **Dynamic disk checks**: compression checks for `2 × source + target + 256 MiB` free space up front; `maxSource` / `maxUpload` are derived from free disk space; disk-full conditions return clear error messages.
 - **Streaming CLI**: `bloatcodec compress` no longer `fs::read`s the whole source file.
-- **UI**: the fixed "single file ≤ 512 MB" hint is replaced by "unlimited file size (limited only by free disk space)"; the version badge is v2.1.0.
+- **No target/ratio caps**: the 512 MiB default target cap, the 8 GiB hard cap, the UI unlock panel and the `/api/config` endpoint are gone; target size and ratio accept any value, bounded only by free disk space (compression checks `2 × source + target + 256 MiB` up front). Size presets now span 1 MB–8 GB plus a dynamic "disk limit" button, and ratio presets go up to 1,000,000×.
+- **UI**: the "single file ≤ 512 MB" hint and all unlock UI are removed, replaced by "unlimited file size / no size or ratio cap"; the version badge is v2.1.0.
+- **Python 1.1.0**: the Python edition under `python/` is upgraded to 1.1.0 (streaming engine, ZIP64, no caps, shared front end); its single-file exe is about 8.6 MB, and `bloatcodec.py` / `app.py` mirror the Rust CLI and HTTP API.
+- **Shared front end**: the version badge and engine name (Rust / Python) are filled dynamically from `/api/status`, so the same `web/` directory serves both Rust 2.1.0 and Python 1.1.0.
 
 ## Features
 
@@ -84,11 +93,12 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 - **Live estimate**: shows the expected output size and ratio as soon as a file is selected
 - **Result panel**: big ratio counter, size comparison bars, member breakdown, elapsed time, SHA-256 verification
 - **Extract & verify**: drop the generated archive back on the right to restore it with the standard decoder and preview text files
-- **Unlock the limit**: default target cap is 512 MiB; one click in the UI unlocks 1 / 2 / 4 / 8 GiB or a custom value (hard cap 8 GiB, subject to free disk space)
+- **No size or ratio caps**: enter any target size or ratio — only free disk space limits it (presets: 1 MB–8 GB, 100×–1,000,000×, and a dynamic "disk limit" button)
 - **History**: recent outputs with download and "show in folder" actions
 - **Any file size**: upload, compression, verification and extraction are fully streamed; the source size is limited only by free disk space; ZIP64 kicks in automatically at ≥ 4 GiB
 - **Streaming engine**: writing, read-back verification and extraction are all streamed; memory use is independent of both source and target size
 - **Empty files are ∞**: a 0-byte source can "bloat" to any size and still extracts to 0 bytes
+- **Two editions**: Rust 2.1.0 (1.2 MB single file, zero runtime) and Python 1.1.0 (`python/`, standard library only) sharing the same front end
 - **Single-file distribution**: double-click on Windows; one `.app` on macOS
 
 ## How to use
@@ -98,20 +108,18 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
    - **GZ (pure compliance, default)**: 1 data member + N empty members — cleanest structure; opens directly in 7-Zip / WinRAR / gzip
    - **ZIP (most compatible)**: a prefix bloat zone in front of a standard zip; double-click extraction in Windows Explorer
 3. Set the bloat target:
-   - **By size**: enter a number and pick KB / MB / GB, or click presets such as `1 MB`, `8 MB`, `64 MB`, `256 MB`, `512 MB 极限` (max)
-   - **By ratio**: enter 100×, 1,000×, 10,000×, etc.
+   - **By size**: enter any number and pick KB / MB / GB, or click the `1 MB`–`8 GB` presets and the dynamic "disk limit" preset
+   - **By ratio**: enter any ratio, or click the `100×`, `1,000×`, `10,000×`, `100,000×`, `1,000,000×` presets
 4. Click "开始膨胀压缩" (Start bloat compression). Output is saved to `output/` (next to the exe on Windows; `~/BloatCodec/output` on macOS; override the data directory with the `BLOATCODEC_DATA` environment variable)
 5. Drop the generated `.gz` / `.zip` into "03 解压验证" (Extract & verify) on the right, or extract it with any standard tool
 
-### Unlocking the limit
+### No size or ratio caps
 
-Click **解锁上限** (Unlock limit) in the limit bar at the bottom of the bloat settings:
-
-- Quick presets: `1 GiB` / `2 GiB` / `4 GiB` / `8 GiB`, applied immediately with one click
-- Custom: enter a value between 0.5 and 8 GiB and click "解锁" (Unlock)
-- "恢复默认 512 MiB" (Restore default) returns to the default cap at any time
-- After unlocking, the size presets automatically gain `1 GB`, `2 GB`, … and an `N GB 极限` button, and the ratio limit note updates
-- The unlocked state lives in memory and resets on restart; use `--max-target` at startup to set the initial cap
+- Enter any target size (or click the `1 MB`–`8 GB` presets / the dynamic "disk limit" button) and any ratio (or click the `100×`–`1,000,000×` presets)
+- There is no 512 MiB default cap, no 8 GiB hard cap, and no "unlock" step
+- The only limit is free disk space: compression checks `2 × source + target + 256 MiB` up front, and the estimate bar warns and disables the button when space is insufficient
+- A 0-byte source in "by size" mode has ratio ∞
+- The current free disk space is shown live in the note at the bottom of the settings
 
 ## Command-line usage
 
@@ -142,11 +150,22 @@ Start the GUI (the default when no subcommand is given):
 bloatcodec                       # start the local server and open http://127.0.0.1:8765/
 bloatcodec serve                 # same, explicit form
 bloatcodec serve --port 9000     # starting port (auto-increments if busy)
-bloatcodec serve --max-target 2G # start with a 2 GiB target cap (still adjustable in the UI)
 bloatcodec serve --no-browser    # do not open a browser automatically
 ```
 
 Equivalent commands with the Windows release builds: `BloatCodec-Windows-x64.exe serve --no-browser`, `bloatcodec-cli-windows-x64.exe compress ...`.
+
+Python 1.1.0 commands (inside `python/`):
+
+```bash
+python bloatcodec.py compress input.txt -o input.txt.gz --size 8M
+python bloatcodec.py compress input.txt -o input.txt.zip --format zip --ratio 5000
+python bloatcodec.py decompress input.txt.gz -o restored.txt
+python bloatcodec.py demo
+python app.py                    # start the Python web app
+```
+
+Packaged Python build: `BloatCodec-Python-Windows-x64.exe serve --no-browser`.
 
 ## How it works
 
@@ -194,20 +213,20 @@ flowchart LR
 
 Ratio = output bytes ÷ source bytes.
 
-**The format itself has no limit (∞)**: gzip members can be concatenated indefinitely, the ZIP prefix has no length field, and gzip's FNAME / FCOMMENT fields are unbounded too. The only limit in the app is the **target size cap** we impose:
+**The format itself has no limit (∞), and the app imposes no fixed cap either**: gzip members can be concatenated indefinitely, the ZIP prefix has no length field, and gzip's FNAME / FCOMMENT fields are unbounded too. Target size and ratio are bounded only by free disk space (compression checks `2 × source + target + 256 MiB` up front):
 
 | Scenario | Output size | Ratio |
 |---|---:|---:|
 | 0-byte source | Any size (extracts to 0 bytes) | **∞** |
-| 1 byte → 512 MiB (default cap) | 536,870,912 B | **536,870,912×** |
-| 1 byte → 1 GiB (unlocked) | 1,073,741,824 B | **1,073,741,824×** |
-| 1 byte → 2 GiB (unlocked) | 2,147,483,648 B | **2,147,483,648×** |
-| 1 byte → 8 GiB (hard cap) | 8,589,934,592 B | **8,589,934,592×** |
+| 1 byte → 1 GiB | 1,073,741,824 B | **1,073,741,824×** |
+| 1 byte → 8 GiB | 8,589,934,592 B | **8,589,934,592×** |
+| 1 byte → 9 GiB (measured) | 9,663,676,416 B | **9,663,676,416×** |
+| 1 byte → free-disk limit | Depends on free disk space | No fixed cap |
 
-- Default cap **512 MiB**: the highest finite ratio for a non-empty file is 512 MiB ÷ 1 B = **536,870,912×**
-- The UI's "Unlock limit" can raise it to **1 / 2 / 4 / 8 GiB** (hard cap 8 GiB, and free disk space must be ≥ 2 × new cap + 256 MiB)
-- `bloatcodec serve --max-target 2G` changes the initial cap at startup
-- Source size is unlimited: the web upload is streamed to disk and limited only by free space (compression checks for 2 × source + target + 256 MiB free first); ZIP mode uses ZIP64 for sources ≥ 4 GiB, and the extraction upload cap is derived from free disk space as well
+- Size presets: `1 MB`, `8 MB`, `64 MB`, `256 MB`, `512 MB`, `1 GB`, `2 GB`, `4 GB`, `8 GB`, plus a dynamic `disk limit` preset derived from free disk space
+- Ratio presets: `100×`, `1,000×`, `10,000×`, `100,000×`, `1,000,000×`; the input accepts any ratio
+- Source size is unlimited too: the web upload is streamed to disk and limited only by free space; ZIP mode uses ZIP64 for sources ≥ 4 GiB, and the extraction upload cap is derived from free disk space as well
+- CLI `--size` / `--ratio` have no fixed caps either (disk-bound only)
 
 ### Why it can really reach the cap
 
@@ -221,22 +240,27 @@ The engine is fully streaming (`src/engine.rs`):
 
 ## Benchmarks
 
-Measured on Windows x64 (Rust 1.100.1, release build):
+Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 
 | Scenario | Result |
 |---|---|
 | 1 B → 512 MiB `.gz` | 536,870,912×, 8,190 empty members, **~1.0 s** (including read-back SHA-256 verification); `gzip -t` passes, `gzip -dc` matches byte-for-byte |
 | 1 B → 512 MiB `.zip` | 536,870,912×, **~0.9 s**; Windows `bsdtar -xOf` outputs 1 byte, `unzip` verifies cleanly |
-| 1 B → 1 GiB `.gz` (unlocked) | 1,073,741,824×, 16,379 empty members, **~1.9 s** |
+| 1 B → 1 GiB `.gz` (web API, uncapped) | 1,073,741,824×, 16,379 empty members, **~2.1 s** (including read-back verification) |
+| 1 B → 9 GiB `.gz` (CLI, uncapped) | 9,663,676,416×, 147,409 empty members, ~97 s (9 GiB written + read-back verification); `gzip -t` passes |
 | 0 B → 4 MiB `.gz` | Displays ∞×; `gzip -dc` yields 0 bytes; verification passes |
 | 17 B → 8 MiB `.gz` / `.zip` | 493,447.5×; GNU gzip / Info-ZIP unzip verify cleanly |
-| Full UI flow (headless Chrome) | Select → compress → download → extract & verify → unlock 1 GiB → restore default → ZIP compress → quit; no JS errors, no horizontal overflow at 390 px |
+| Full UI flow (headless Chrome) | Select → 1 GB preset compress (no unlock) → 1,000,000× ratio compress → extract & verify → disk-limit preset → quit; no JS errors, no horizontal overflow at 390 px |
 | 600 MiB source → 8 MiB `.gz` (web API streaming upload) | ~4 s end to end (1.3 s compress + verify); `gzip -t` passes, `gzip -dc` restores 629,145,600 B |
 | 600 MiB source → 8 MiB `.zip` (web API streaming upload) | ~4 s end to end (1.7 s compress + verify); `unzip -t` / `bsdtar -xOf` agree |
 | 4.4 GB source → 8 MiB `.gz` (CLI) | ~11.7 s including read-back verification; `gzip -t` passes, `gzip -dc` restores 4,400,000,000 B |
 | 4.4 GB source → 8 MiB `.zip` (CLI, ZIP64) | ~11 s; `bsdtar` / `unzip -t` / Python `zipfile` all read 4,400,000,000 B; web API extraction restores 4.4 GB (~30 s, disk-write bound) |
 | Full UI flow with a 600 MiB file (headless Chrome) | Select 600 MiB → compress to 8 MiB → extract back to 600 MiB in the UI; no JS errors, no horizontal overflow at 390 px |
-| Binary size | `BloatCodec-Windows-x64.exe` **1.2 MB** (icon, version info and embedded front end included) |
+| Python 1.1.0: 1 B → 1 GiB `.gz` (web API) | 1,073,741,824×, ~4.7 s (including read-back verification) |
+| Python 1.1.0: 600 MiB → 8 MiB (web API streaming upload) | gz compress+verify 3.7 s, zip 4.0 s; gzip / unzip / bsdtar agree |
+| Python 1.1.0: 4.4 GB → 8 MiB (CLI) | gz ~52 s, ZIP64 zip ~35 s (including verification); `gzip -t` / `bsdtar` / `unzip -t` / Python `zipfile` all read 4,400,000,000 B |
+| Full UI flow (headless Chrome, Python 1.1.0) | Badge v1.1.0, Python engine pill, 1 GB preset, 1,000,000×, extract & verify, disk-limit preset — all pass, no JS errors |
+| Binary size | Rust `BloatCodec-Windows-x64.exe` **1.2 MB**; Python `BloatCodec-Python-Windows-x64.exe` **8.6 MB** (bundled Python runtime) |
 
 ## Compatibility
 
@@ -266,8 +290,14 @@ Measured on Windows x64 (Rust 1.100.1, release build):
 │   └── bin/
 │       ├── bloatcodec.rs       # Console build (CLI + server)
 │       └── bloatcodec-gui.rs   # Windows GUI-subsystem build (no console on double-click)
-├── web/
-│   ├── index.html              # Front end (embedded into the binary at compile time)
+├── python/                     # Python 1.1.0 edition (feature parity with Rust)
+│   ├── bloatcodec.py           # BC-1 engine + CLI (streaming gz/zip, ZIP64)
+│   ├── app.py                  # Local web server (streaming uploads, dynamic disk limits)
+│   ├── run.bat                 # Quick start from source (Windows)
+│   ├── scripts/                # build_windows.bat / build_macos_bundle.py
+│   └── release/                # BloatCodec-Python-Windows-x64.exe / BloatCodec-Python-macOS.zip
+├── web/                        # Shared front end (Rust / Python, dynamic version badge and engine name)
+│   ├── index.html
 │   ├── style.css
 │   └── app.js
 ├── assets/                     # App icons (png / ico / icns)
@@ -279,7 +309,7 @@ Measured on Windows x64 (Rust 1.100.1, release build):
 │   ├── bloatcodec-cli-windows-x64.exe
 │   └── BloatCodec-macOS.zip
 ├── docs/screenshot.png
-├── .github/workflows/build.yml # CI: native Windows (MSVC) and macOS (universal .app) builds
+├── .github/workflows/build.yml # CI: Rust (Windows MSVC + macOS universal .app) and Python (PyInstaller) builds
 ├── LICENSE
 ├── README.md                   # 简体中文
 └── README.en.md                # English (this file)
@@ -289,10 +319,9 @@ Measured on Windows x64 (Rust 1.100.1, release build):
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/status` | Version, engine (`"engine": "rust"`), current cap, hard cap, free disk space, dynamic `maxSource` / `maxUpload` |
+| `GET` | `/api/status` | Version, engine (`"engine": "rust"` / `"python"`), algorithm, free disk space, dynamic `maxSource` / `maxUpload`, disk reserve |
 | `POST` | `/api/compress?name=&format=gz\|zip&size=\|ratio=` | Request body is the source bytes; streams output and verifies it |
 | `POST` | `/api/decompress?name=` | Request body is the archive bytes; streams extraction |
-| `POST` | `/api/config` | `{"maxTarget": bytes}` unlock / adjust the cap |
 | `GET` | `/api/jobs` | Recent jobs |
 | `GET` | `/api/download/<id>` | Download an output file |
 | `POST` | `/api/reveal` | `{"id": ...}` reveal in file manager |
@@ -328,12 +357,33 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 
 > **Windows GNU toolchain note**: if you use `x86_64-pc-windows-gnu` without MinGW installed, compiling `chrono` (raw-dylib) needs `dlltool.exe` on `PATH` (e.g. from w64devkit or MSYS2). The default MSVC toolchain (Visual Studio Build Tools) needs no extra setup, and GitHub Actions `windows-latest` uses MSVC.
 
+### Python 1.1.0 edition
+
+Requires only Python 3.9+ (standard library at runtime; PyInstaller is needed only for packaging):
+
+```bash
+# 1. Run directly
+cd python
+python app.py                              # start the Python web app
+python bloatcodec.py compress input.txt -o input.txt.gz --size 8M
+python bloatcodec.py decompress input.txt.gz -o restored.txt
+python bloatcodec.py demo
+
+# 2. Build the Windows single-file exe (outputs python/release/BloatCodec-Python-Windows-x64.exe)
+scripts\build_windows.bat
+
+# 3. Build the macOS lightweight launcher (runs on any OS, outputs python/release/BloatCodec-Python-macOS.zip)
+python scripts/build_macos_bundle.py
+```
+
 ### GitHub Actions
 
 `.github/workflows/build.yml` runs on `v*` tag pushes or manual dispatch:
 
-- **windows-latest**: `cargo test --locked` → `cargo build --release --locked` (MSVC) → uploads `BloatCodec-Windows-x64` (GUI exe + CLI exe)
-- **macos-latest**: `cargo test --locked` → builds `aarch64-apple-darwin` and `x86_64-apple-darwin` separately and combines them with `lipo` → `scripts/bundle_macos.sh` packages the `.app` → uploads `BloatCodec-macOS`
+- **windows-latest (Rust)**: `cargo test --locked` → `cargo build --release --locked` (MSVC) → uploads `BloatCodec-Windows-x64` (GUI exe + CLI exe)
+- **macos-latest (Rust)**: `cargo test --locked` → builds `aarch64-apple-darwin` and `x86_64-apple-darwin` separately and combines them with `lipo` → `scripts/bundle_macos.sh` packages the `.app` → uploads `BloatCodec-macOS`
+- **windows-latest (Python)**: PyInstaller builds `BloatCodec-Python-Windows-x64.exe` → uploads artifact `BloatCodec-Python-Windows-x64`
+- **macos-latest (Python)**: PyInstaller builds the native `.app` (`BloatCodec-Python-macOS-native.zip`) plus the lightweight launcher → uploads artifact `BloatCodec-Python-macOS`
 
 ## FAQ
 
@@ -341,7 +391,7 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 Every empty member is a fully valid gzip member: FEXTRA is a field the spec requires decoders to skip, `0x03 0x00` is a valid empty block, and CRC32 / ISIZE match the (empty) output. ZIP mode relies on the spec-sanctioned SFX-style prefix.
 
 **How big can it theoretically get?**
-No format-level limit. In practice you are bounded by the target size cap (512 MiB by default, unlockable to 8 GiB) and free disk space. A 0-byte source has ratio ∞.
+No format-level limit, and the app has no fixed cap either: target size and ratio accept any value, bounded only by free disk space (compression checks `2 × source + target + 256 MiB` up front). A 0-byte source has ratio ∞.
 
 **How large can the source file be?**
 Any size — only free disk space limits it. The web upload is streamed to a temporary file while SHA-256 is computed, so the source is never loaded into memory; compression checks for `2 × source + target + 256 MiB` free space up front. ZIP mode enables ZIP64 automatically for sources ≥ 4 GiB, and extraction supports ZIP64 as well.
@@ -359,7 +409,10 @@ The release binaries are not code-signed, so SmartScreen may warn on first launc
 Right-click `BloatCodec.app` → Open → Open again; or run `xattr -dr com.apple.quarantine /Applications/BloatCodec.app`. The v2 macOS package is a native universal binary and no longer needs Python.
 
 **Will it eat a lot of disk space?**
-The output is exactly the target size you set. Check your free space before trying the 8 GiB cap, and delete outputs via "Open output folder" in the UI when done.
+The output is exactly the target size you set (plus a temporary copy of the source during upload, removed automatically once compression finishes). Check your free space before entering a huge target, and delete outputs via "Open output folder" in the UI when done.
+
+**What is the difference between Rust 2.1.0 and Python 1.1.0?**
+They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no target/ratio caps, and the same front end. The Rust build is a 1.2 MB native executable with zero runtime and is faster (1 B → 1 GiB in ~2.1 s vs ~4.7 s for Python). The Python edition lives in `python/`, uses only the standard library, is easy to read and modify, and packages into an 8.6 MB single-file exe.
 
 ## License
 
@@ -367,4 +420,4 @@ The output is exactly the target size you set. Check your free space before tryi
 
 ---
 
-<sub>BloatCodec BC-1 · v2.1.0 (Rust) · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>
+<sub>BloatCodec BC-1 · Rust v2.1.0 / Python v1.1.0 · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>
