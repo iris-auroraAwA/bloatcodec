@@ -73,14 +73,18 @@ fn main() {
     }
 
     // MSVC 工具链（GitHub Actions windows-latest）：交给 winresource 调用 rc.exe
-    let mut res = winresource::WindowsResource::new();
-    res.set_icon("assets/icon.ico");
-    res.set("ProductName", "BloatCodec");
-    res.set("FileDescription", "BloatCodec - intentional anti-compression tool");
-    res.set("ProductVersion", env!("CARGO_PKG_VERSION"));
-    res.set("FileVersion", env!("CARGO_PKG_VERSION"));
-    res.set("LegalCopyright", "MIT License");
-    if let Err(e) = res.compile() {
-        println!("cargo:warning=Windows 图标资源编译失败（已跳过）：{e}");
+    // （winresource 仅在 Windows 宿主上作为构建依赖引入，其他平台必须整体 cfg 掉）
+    #[cfg(windows)]
+    {
+        let mut res = winresource::WindowsResource::new();
+        res.set_icon("assets/icon.ico");
+        res.set("ProductName", "BloatCodec");
+        res.set("FileDescription", "BloatCodec - intentional anti-compression tool");
+        res.set("ProductVersion", env!("CARGO_PKG_VERSION"));
+        res.set("FileVersion", env!("CARGO_PKG_VERSION"));
+        res.set("LegalCopyright", "MIT License");
+        if let Err(e) = res.compile() {
+            println!("cargo:warning=Windows 图标资源编译失败（已跳过）：{e}");
+        }
     }
 }
