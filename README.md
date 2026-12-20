@@ -1,3 +1,5 @@
+**简体中文** | [English](README.en.md)
+
 # BloatCodec
 
 **越压越大的「压缩」算法 —— 输出仍是标准 gzip / zip，任何解压软件都能原样还原。**
@@ -259,7 +261,8 @@ flowchart LR
 ├── docs/screenshot.png
 ├── .github/workflows/build.yml # CI：Windows (MSVC) 与 macOS (通用二进制 .app) 原生构建
 ├── LICENSE
-└── README.md
+├── README.md                   # 简体中文（本文件）
+└── README.en.md                # English
 ```
 
 ### HTTP API（本地 127.0.0.1）
