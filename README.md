@@ -37,10 +37,11 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 | 平台 | 文件 | 使用方式 |
 |---|---|---|
 | Windows 10/11 x64 | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) | 双击运行，自动打开浏览器界面；关闭黑色控制台窗口或点界面「退出应用」即可退出 |
-| macOS 11+ | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) | 解压得到 `BloatCodec.app`，双击打开；首次若被 Gatekeeper 拦截：右键 →「打开」 |
+| macOS 11+（原生，推荐） | [`BloatCodec-macOS-native.zip`](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.0.0/BloatCodec-macOS-native.zip) | GitHub Actions 在 macOS 运行器上用 PyInstaller 构建的原生 `.app`，内置 Python 运行时，**无需本机安装 Python**；解压后双击，未签名首次打开请右键 →「打开」 |
+| macOS 11+（轻量启动包） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) | 启动脚本 + 源码的 `.app`（68 KB），需要系统有 `python3`；输出目录 `~/BloatCodec/output` |
 | 任意平台（源码） | 仓库源码 | `python app.py`，需要 Python 3.9+ |
 
-> **macOS 版说明**：`.app` 内是启动脚本 + 源码，运行时调用系统的 `python3`（macOS 自带或 Homebrew 均可），输出目录为 `~/BloatCodec/output`。在 Windows 上无法交叉编译 Mach-O 原生二进制，因此仓库附带了 GitHub Actions 工作流（[`.github/workflows/build.yml`](.github/workflows/build.yml)），推 tag 或手动触发即可在 macOS 运行器上构建原生 PyInstaller 版本。
+> **macOS 版说明**：Release 中的 `BloatCodec-macOS-native.zip` 由 GitHub Actions 在 `macos-latest` 上用 PyInstaller 构建，内含真正的 Mach-O 可执行文件与 Python 运行时，无需本机 Python；仓库里的 `release/BloatCodec-macOS.zip` 是可在任意系统生成的轻量启动包（`.app` 内为启动脚本 + 源码）。两者都未做 Apple 公证 / 签名，首次打开若被 Gatekeeper 拦截：右键 →「打开」，或执行 `xattr -dr com.apple.quarantine BloatCodec.app`。
 
 ## 功能特性
 
@@ -179,6 +180,7 @@ flowchart LR
 | 1 B → 1 GiB `.gz`（解锁后） | 1,073,741,824×，16,379 个空成员，`gzip -t` 与 `gzip -dc` 逐字节一致 |
 | 0 B → 8 MiB `.gz` | 显示 ∞×，`gzip -t` 通过，解压得到 0 字节 |
 | 1 B → 64 MiB `.zip` | 67,108,864×，`unzip -p` 逐字节一致 |
+| GitHub Actions | `windows-latest` 与 `macos-latest` 均构建成功；原生 macOS `.app` 已附在 Release 中 |
 
 ## 兼容性
 
@@ -256,6 +258,8 @@ python scripts/build_macos_bundle.py
 - 在 `windows-latest` 上用 PyInstaller 构建 `BloatCodec.exe`
 - 在 `macos-latest` 上构建原生 `BloatCodec.app` 并打包为 zip
 - 两个产物都会作为 workflow artifact 上传
+
+工作流已在两个平台上实际跑通；原生 macOS 构建产物（`BloatCodec-macOS-native.zip`）已作为附件上传到 [v1.0.0 Release](../../releases/tag/v1.0.0)。
 
 ## 常见问题
 
