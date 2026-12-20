@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BloatCodec · 膨胀压缩机</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='12' fill='%2315171c'/%3E%3Crect x='9' y='18' width='8' height='8' rx='2' fill='%23ff5a26'/%3E%3Crect x='26' y='11' width='10' height='22' rx='3' fill='%23ff5a26'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="page-glow" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 44 44" width="44" height="44">
+        <rect width="44" height="44" rx="12" fill="#15171c"/>
+        <rect x="9" y="18" width="8" height="8" rx="2" fill="#ff5a26"/>
+        <path d="M18.5 22h6" stroke="#fffdf7" stroke-width="2" stroke-linecap="round"/>
+        <rect x="26" y="11" width="10" height="22" rx="3" fill="#ff5a26"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>BloatCodec <span class="ver">BC-1</span></h1>
+      <p class="tagline">越压越大的“压缩”算法 · 输出仍是标准 gzip / zip</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="status-pill" id="engine-status"><i></i>引擎在线</span>
+    <button class="btn ghost sm" id="btn-open-out" type="button" data-reveal="">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      打开输出文件夹
+    </button>
+    <button class="btn ghost sm" id="btn-quit" type="button" title="停止本地服务并退出应用">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg>
+      退出应用
+    </button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="col-main">
+
+    <article class="card compress-card">
+      <div class="card-head">
+        <span class="step">01</span>
+        <div class="card-head-text">
+          <h2>选择文件</h2>
+          <p>拖进来，或者点击选择任意格式的文件</p>
+        </div>
+      </div>
+
+      <div class="dropzone" id="drop-compress" tabindex="0" role="button" aria-label="选择要膨胀压缩的文件">
+        <div class="dz-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        </div>
+        <div class="dz-text">
+          <strong>把文件拖到这里</strong>
+          <span>或点击选择 · 单个文件 ≤ 512 MB · 空文件也可以</span>
+        </div>
+      </div>
+      <input type="file" id="file-compress" hidden>
+
+      <div class="file-chip hidden" id="file-chip">
+        <div class="file-ico">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+        </div>
+        <div class="file-meta">
+          <strong id="file-name">—</strong>
+          <span id="file-size">—</span>
+        </div>
+        <button class="btn ghost sm" id="btn-change-file" type="button">更换</button>
+      </div>
+
+      <div class="card-head sub">
+        <span class="step">02</span>
+        <div class="card-head-text">
+          <h2>膨胀参数</h2>
+          <p>想让它变得多大，你说了算</p>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">输出格式</div>
+        <div class="seg format-seg" id="format-seg" role="radiogroup" aria-label="输出格式">
+          <button type="button" class="seg-btn active" data-format="gz" role="radio" aria-checked="true">
+            <span class="seg-title">GZ <em>纯合规</em></span>
+            <span class="seg-desc">1 个数据成员 + N 个空成员，7-Zip / WinRAR / gzip 直接解</span>
+          </button>
+          <button type="button" class="seg-btn" data-format="zip" role="radio" aria-checked="false">
+            <span class="seg-title">ZIP <em>最兼容</em></span>
+            <span class="seg-desc">前缀膨胀区，Windows 资源管理器双击即可解压</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label-row">
+          <label class="field-label" for="target-value">膨胀目标</label>
+          <div class="mini-tabs" id="mode-tabs" role="tablist" aria-label="目标模式">
+            <button type="button" class="active" data-mode="size" role="tab" aria-selected="true">按体积</button>
+            <button type="button" data-mode="ratio" role="tab" aria-selected="false">按倍率</button>
+          </div>
+        </div>
+
+        <div class="target-row" id="panel-size">
+          <div class="num-input">
+            <input id="target-value" type="number" min="0.1" step="any" value="8" inputmode="decimal" aria-label="目标体积">
+            <span class="suffix" id="unit-label">MB</span>
+          </div>
+          <div class="unit-seg" id="unit-seg" role="group" aria-label="体积单位">
+            <button type="button" data-unit="KB" data-mult="1024">KB</button>
+            <button type="button" data-unit="MB" data-mult="1048576" class="active">MB</button>
+            <button type="button" data-unit="GB" data-mult="1073741824">GB</button>
+          </div>
+        </div>
+
+        <div class="target-row hidden" id="panel-ratio">
+          <div class="num-input">
+            <input id="ratio-value" type="number" min="1" step="any" value="1000" inputmode="decimal" aria-label="膨胀倍率">
+            <span class="suffix">倍</span>
+          </div>
+        </div>
+
+        <div class="presets" id="presets-size">
+          <button type="button" data-bytes="1048576">1 MB</button>
+          <button type="button" data-bytes="8388608">8 MB</button>
+          <button type="button" data-bytes="67108864">64 MB</button>
+          <button type="button" data-bytes="268435456">256 MB</button>
+          <button type="button" class="max" data-bytes="536870912">512 MB <em>极限</em></button>
+        </div>
+        <div class="presets hidden" id="presets-ratio">
+          <button type="button" data-ratio="100">100×</button>
+          <button type="button" data-ratio="1000">1,000×</button>
+          <button type="button" data-ratio="10000">10,000×</button>
+          <button type="button" data-ratio="100000">100,000×</button>
+        </div>
+      </div>
+
+      <div class="estimate" id="estimate" aria-live="polite">
+        <span class="est-dot"></span>
+        <span id="estimate-text">选择文件后显示预计输出体积</span>
+      </div>
+
+      <button class="btn primary big" id="btn-compress" type="button" disabled>
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="btn-label">开始膨胀压缩</span>
+        <svg class="btn-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+      </button>
+      <p class="hint-line">目标体积小于正常压缩结果时不会强行膨胀，按实际压缩结果输出。</p>
+      <div class="limit-note" id="limit-note">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+        <div class="limit-text">
+          <span>倍率上限：0 字节文件 <b>∞</b>；非空文件最高 <b id="max-ratio">536,870,912×</b>（1 字节 → <span id="max-target-size">512.0 MiB</span>）。</span>
+          <button class="unlock-btn" id="btn-unlock" type="button" aria-expanded="false" aria-controls="unlock-panel">
+            <span class="unlock-ico" aria-hidden="true"></span><span class="unlock-label">解锁上限</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="unlock-panel hidden" id="unlock-panel">
+        <div class="unlock-head">
+          <div>
+            <strong>解锁目标体积上限</strong>
+            <span>上限越高，最高倍率越高：1 字节源文件 → 最高倍率 = 上限字节数</span>
+          </div>
+          <button class="unlock-close" id="btn-unlock-close" type="button" aria-label="收起解锁面板">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="unlock-options" id="unlock-options" role="group" aria-label="快速解锁档位"></div>
+        <div class="unlock-custom">
+          <label for="unlock-custom-gb">自定义</label>
+          <div class="unlock-input">
+            <input id="unlock-custom-gb" type="number" min="0.5" max="8" step="0.5" value="2" inputmode="decimal" aria-label="自定义上限（GiB）">
+            <span>GiB</span>
+          </div>
+          <button class="btn primary sm" id="btn-apply-unlock" type="button">解锁</button>
+          <button class="btn ghost sm" id="btn-relock" type="button">恢复默认 512 MiB</button>
+        </div>
+        <p class="unlock-hint" id="unlock-hint"></p>
+      </div>
+    </article>
+
+    <article class="card result-card hidden" id="result-card" aria-live="polite"></article>
+  </section>
+
+  <aside class="col-side">
+
+    <article class="card decompress-card">
+      <div class="card-head">
+        <span class="step alt">03</span>
+        <div class="card-head-text">
+          <h2>解压验证</h2>
+          <p>把生成的 .gz / .zip 拖进来，用标准解码器还原</p>
+        </div>
+      </div>
+
+      <div class="dropzone small" id="drop-decompress" tabindex="0" role="button" aria-label="选择要解压的 gz 或 zip 文件">
+        <div class="dz-icon">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </div>
+        <div class="dz-text">
+          <strong>拖入 .gz / .zip 压缩包</strong>
+          <span>或点击选择，立即还原并预览</span>
+        </div>
+      </div>
+      <input type="file" id="file-decompress" hidden accept=".gz,.zip,.tgz,application/gzip,application/zip,application/x-gzip">
+
+      <div id="decompress-result" class="decompress-result hidden"></div>
+      <p class="hint-line">也可以直接用 7-Zip / WinRAR / Bandizip / Windows 资源管理器解压，结果一样。</p>
+    </article>
+
+    <article class="card history-card">
+      <div class="card-head slim">
+        <div class="card-head-text">
+          <h2>最近生成</h2>
+          <p>文件都保存在本机 output 文件夹</p>
+        </div>
+        <button class="btn ghost xs" id="btn-clear-history" type="button">清空记录</button>
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="empty">还没有记录，先压一个文件试试</div>
+      </div>
+    </article>
+  </aside>
+</main>
+
+<footer class="foot">
+  BC-1 算法 · RFC 1952 多成员拼接 + FEXTRA 65535 B 空成员 · 所有处理都在本机 127.0.0.1 完成，不经过网络
+</footer>
+
+<div class="toasts" id="toasts" aria-live="assertive"></div>
+<script src="/app.js"></script>
+</body>
+</html>
