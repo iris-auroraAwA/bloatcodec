@@ -402,7 +402,7 @@
       : `zip · 前缀膨胀区 ${fmtBytes(job.padBytes)}`;
     const detail = job.format === "gz"
       ? `1 + ${fmtInt(job.members)} 个空成员`
-      : `前缀膨胀区 ${fmtBytes(job.padBytes)}`;
+      : `前缀区 ${fmtBytes(job.padBytes)}`;
     const hashShort = `${job.sha256.slice(0, 16)}…`;
     const infinite = !!job.infinite;
     const badge = job.verified
@@ -649,6 +649,12 @@
       if (info && info.ok) {
         state.maxUpload = info.maxUpload || state.maxUpload;
         if (info.defaultMaxTarget) state.defaultMaxTarget = info.defaultMaxTarget;
+        const pill = $("#engine-status");
+        if (pill) {
+          pill.classList.remove("offline");
+          pill.innerHTML = `<i></i>${info.engine === "rust" ? "Rust 引擎在线" : "引擎在线"}`;
+          if (info.version) pill.title = `BloatCodec ${info.version}${info.algorithm ? " · " + info.algorithm : ""}`;
+        }
         updateLimitUI(info.maxTarget || state.maxTarget, {
           hardMaxTarget: info.hardMaxTarget,
           freeDisk: info.freeDisk,

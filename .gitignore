@@ -1,8 +1,13 @@
-__pycache__/
-*.py[cod]
+# Rust
+/target/
 build/
 dist/
-*.spec
+
+# 运行时产物
 output/
+demo/
+
+# 本地测试 / 系统文件
 .tmp_test/
 .DS_Store
+Thumbs.db

@@ -1,4 +1,4 @@
-name: Build desktop binaries
+name: Build native binaries
 
 on:
   workflow_dispatch:
@@ -10,53 +10,66 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            name: windows
-          - os: macos-latest
-            name: macos
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.13"
+          targets: x86_64-pc-windows-msvc
 
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pyinstaller
+      - name: Unit tests
+        run: cargo test --locked
 
-      - name: Build (Windows)
-        if: runner.os == 'Windows'
+      - name: Build release binaries
+        run: cargo build --release --locked
+
+      - name: Package
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --name BloatCodec `
-            --icon assets/icon.ico --add-data "web;web" app.py
-          New-Item -ItemType Directory -Force -Path release | Out-Null
-          Copy-Item dist/BloatCodec.exe release/BloatCodec-Windows-x64.exe
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/bloatcodec-gui.exe dist/BloatCodec-Windows-x64.exe
+          Copy-Item target/release/bloatcodec.exe dist/bloatcodec-cli-windows-x64.exe
+          Get-ChildItem dist | Format-Table Name, Length
 
-      - name: Build (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name BloatCodec \
-            --icon assets/icon.icns --add-data "web:web" app.py
-          mkdir -p release
-          ditto -c -k --keepParent "dist/BloatCodec.app" "release/BloatCodec-macOS-native.zip"
-
-      - name: Upload artifact (Windows)
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: BloatCodec-Windows-x64
-          path: release/BloatCodec-Windows-x64.exe
+          path: |
+            dist/BloatCodec-Windows-x64.exe
+            dist/bloatcodec-cli-windows-x64.exe
+          if-no-files-found: error
 
-      - name: Upload artifact (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          name: BloatCodec-macOS-native
-          path: release/BloatCodec-macOS-native.zip
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Unit tests
+        run: cargo test --locked
+
+      - name: Build universal binary (arm64 + x86_64)
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create \
+            -output dist/bloatcodec \
+            target/aarch64-apple-darwin/release/bloatcodec \
+            target/x86_64-apple-darwin/release/bloatcodec
+          chmod +x dist/bloatcodec
+          lipo -info dist/bloatcodec
+
+      - name: Bundle BloatCodec.app
+        run: bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BloatCodec-macOS
+          path: dist/BloatCodec-macOS.zip
+          if-no-files-found: error
