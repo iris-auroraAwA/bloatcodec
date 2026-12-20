@@ -115,7 +115,13 @@ jobs:
         working-directory: python
         run: |
           python -m PyInstaller --noconfirm --clean --windowed --name BloatCodec \
+            --osx-bundle-identifier com.bloatcodec.app \
             --icon ../assets/icon.icns --add-data "../web:web" app.py
+          /usr/libexec/PlistBuddy \
+            -c "Set :CFBundleShortVersionString 1.1.0" \
+            -c "Set :CFBundleVersion 1.1.0" \
+            dist/BloatCodec.app/Contents/Info.plist
+          codesign --force --deep --sign - dist/BloatCodec.app
           ditto -c -k --keepParent "dist/BloatCodec.app" "dist/BloatCodec-Python-macOS-native.zip"
 
       - name: Build lightweight launcher zip
