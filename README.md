@@ -49,7 +49,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 | Windows 10/11 x64（图形界面） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-Windows-x64.exe) | 双击运行（无黑色控制台窗口），自动打开浏览器界面；点界面右上角「退出应用」即可退出 |
 | Windows 10/11 x64（命令行） | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/bloatcodec-cli-windows-x64.exe) | 在终端里执行 `bloatcodec-cli-windows-x64.exe compress ...` 等子命令 |
 | macOS 11+（通用二进制 arm64 + x86_64） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-macOS.zip) | 由 GitHub Actions 在 `macos-latest` 上用 `lipo` 合成的原生 `.app`；解压后双击，未签名首次打开请右键 →「打开」；输出目录 `~/BloatCodec/output` |
-| Windows 10/11 x64（Python 1.1.0 图形界面） | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-Windows-x64.exe) | Python 1.1.0 单文件 exe（PyInstaller，8.6 MB），双击运行，无需本机安装 Python；命令行可加 `serve --no-browser` 等参数 |
+| Windows 10/11 x64（Python 1.1.0 图形界面） | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-Windows-x64.exe) | Python 1.1.0 单文件 exe（PyInstaller，9.8 MB），双击运行，无需本机安装 Python；命令行可加 `serve --no-browser` 等参数 |
 | macOS 11+（Python 1.1.0 原生 `.app`） | [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS-native.zip) | GitHub Actions 在 `macos-latest` 上用 PyInstaller 构建的原生 `.app`，内置 Python 运行时，无需本机 Python |
 | macOS 11+（Python 1.1.0 轻量启动包） | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS.zip) | 启动脚本 + 源码（67 KB），需要本机有 `python3`；输出目录 `~/BloatCodec/output` |
 | 任意平台（Rust 源码） | 仓库源码 | `cargo build --release`（需要 stable Rust 工具链），产物在 `target/release/` |
@@ -84,7 +84,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 - **命令行同步流式**：`bloatcodec compress` 不再 `fs::read` 整个源文件。
 - **体积 / 倍率不设上限**：移除 512 MiB 默认目标上限、8 GiB 硬顶、前端「解锁上限」面板与 `/api/config` 接口；目标体积与倍率可任意填写，只受磁盘剩余空间限制（压缩前检查 `2 × 源文件 + 目标 + 256 MiB`）。体积预设扩展为 1 MB–8 GB + 动态「磁盘极限」，倍率预设扩展到 1,000,000×。
 - **前端**：移除“单个文件 ≤ 512 MB”与“解锁上限”相关 UI，改为“不限文件大小 / 没有体积倍率上限”；版本徽标 v2.1.0。
-- **Python 1.1.0**：`python/` 下的 Python 版同步升级到 1.1.0（流式引擎、ZIP64、无上限、共享前端），单文件 exe 约 8.6 MB；`bloatcodec.py` 与 `app.py` 的命令行/接口与 Rust 版保持一致。
+- **Python 1.1.0**：`python/` 下的 Python 版同步升级到 1.1.0（流式引擎、ZIP64、无上限、共享前端），单文件 exe 约 9.8 MB；`bloatcodec.py` 与 `app.py` 的命令行/接口与 Rust 版保持一致。
 - **共享前端**：版本徽标与引擎名称（Rust / Python）由 `/api/status` 动态填充，同一份 `web/` 同时服务 Rust 2.1.0 与 Python 1.1.0。
 
 ## 功能特性
@@ -259,7 +259,7 @@ flowchart LR
 | Python 1.1.0：600 MiB → 8 MiB（Web API 流式上传） | gz 压缩+校验 3.7 s、zip 4.0 s；gzip / unzip / bsdtar 校验一致 |
 | Python 1.1.0：4.4 GB → 8 MiB（CLI） | gz 约 52 s、ZIP64 zip 约 35 s（含校验）；`gzip -t` / `bsdtar` / `unzip -t` / Python `zipfile` 读取 4,400,000,000 B 一致 |
 | 界面全流程（无头 Chrome，Python 1.1.0） | 徽标 v1.1.0、Python 引擎在线、1 GB 预设、1,000,000×、解压验证、磁盘极限预设全部通过，无 JS 报错 |
-| 二进制体积 | Rust `BloatCodec-Windows-x64.exe` **1.2 MB**；Python `BloatCodec-Python-Windows-x64.exe` **8.6 MB**（内置 Python 运行时） |
+| 二进制体积 | Rust `BloatCodec-Windows-x64.exe` **1.2 MB**；Python `BloatCodec-Python-Windows-x64.exe` **9.8 MB**（内置 Python 运行时） |
 
 ## 兼容性
 
@@ -411,7 +411,7 @@ python scripts/build_macos_bundle.py
 产物就是你设定的目标体积（加上上传时的源文件临时副本，压缩完成后会自动删除）。填很大的目标体积前请确认磁盘空间，生成后可在界面「打开输出文件夹」中手动删除。
 
 **Rust 2.1.0 和 Python 1.1.0 有什么区别？**
-功能一致：同一套 BC-1 格式、流式任意大小、ZIP64、体积/倍率不设上限、同一份前端界面。Rust 版是单文件 1.2 MB 原生程序、零运行时、速度更快（1 B → 1 GiB 约 2.1 s，Python 版约 4.7 s）；Python 版在 `python/` 目录、只依赖标准库，便于阅读和修改，打包 exe 约 8.6 MB。
+功能一致：同一套 BC-1 格式、流式任意大小、ZIP64、体积/倍率不设上限、同一份前端界面。Rust 版是单文件 1.2 MB 原生程序、零运行时、速度更快（1 B → 1 GiB 约 2.1 s，Python 版约 4.7 s）；Python 版在 `python/` 目录、只依赖标准库，便于阅读和修改，打包 exe 约 9.8 MB。
 
 ## License
 
