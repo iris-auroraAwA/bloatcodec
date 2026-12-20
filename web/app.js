@@ -648,6 +648,7 @@
     .then((info) => {
       if (info && info.ok) {
         state.maxUpload = info.maxUpload || state.maxUpload;
+        if (info.maxSource) state.maxSource = info.maxSource;
         if (info.defaultMaxTarget) state.defaultMaxTarget = info.defaultMaxTarget;
         const pill = $("#engine-status");
         if (pill) {

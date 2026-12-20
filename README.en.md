@@ -10,6 +10,8 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 
 **v2.0.0: rewritten in Rust** — a single native executable of about 1.2 MB (the v1 PyInstaller bundle was 8.5 MB), zero runtime dependencies, instant startup. The algorithm (BC-1), HTTP API and web UI remain compatible.
 
+**v2.1.0: files of any size** — the 512 MiB source limit is gone: upload, compression, verification and extraction are all streamed, so the source size is bounded only by free disk space; ZIP mode switches to ZIP64 automatically for sources ≥ 4 GiB.
+
 ![Screenshot](docs/screenshot.png)
 
 ## Contents
@@ -17,6 +19,7 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 - [What is this?](#what-is-this)
 - [Download & quick start](#download--quick-start)
 - [What's new in 2.0](#whats-new-in-20)
+- [What's new in 2.1](#whats-new-in-21)
 - [Features](#features)
 - [How to use](#how-to-use)
 - [Command-line usage](#command-line-usage)
@@ -41,9 +44,9 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 
 | Platform | File | How to use |
 |---|---|---|
-| Windows 10/11 x64 (GUI) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.0.0/BloatCodec-Windows-x64.exe) | Double-click (no console window opens); the browser UI opens automatically. Click "退出应用" (Quit) in the top-right corner to exit |
-| Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.0.0/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
-| macOS 11+ (universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.0.0/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-latest`. Unzip and double-click; it is unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
+| Windows 10/11 x64 (GUI) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-Windows-x64.exe) | Double-click (no console window opens); the browser UI opens automatically. Click "退出应用" (Quit) in the top-right corner to exit |
+| Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
+| macOS 11+ (universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-latest`. Unzip and double-click; it is unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
 | Any platform (source) | Repository source | `cargo build --release` (requires a stable Rust toolchain); binaries land in `target/release/` |
 
 > **About the macOS build**: `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon) and no longer needs Python installed. It is not notarized or signed by Apple; if Gatekeeper blocks the first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
@@ -66,6 +69,15 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 
 > Note: the BC-1 format (empty-member layout, ZIP prefix structure) is unchanged. Because the compressor switched from zlib to miniz_oxide and the filler from MT19937 to ChaCha20, v1 and v2 produce **different bytes** for the same input — but both are standard gzip / zip and decompress to the same data. Archives produced by v2 can be extracted by v1 and vice versa.
 
+## What's new in 2.1
+
+- **Files of any size**: `/api/compress` now streams the upload into a temporary file while computing SHA-256; new streaming engine functions `write_gz_stream` / `write_zip_stream` / `write_zip_file` never load the source into memory. The source size is limited only by free disk space (v2.0.0 capped it at 512 MiB).
+- **ZIP64**: ZIP mode enables ZIP64 automatically for sources ≥ 4 GiB (threshold: 4 GiB − 16 MiB, covering worst-case deflate expansion): the local header and central directory carry a 0x0001 extra field, and a ZIP64 EOCD record + locator are written when the central-directory offset/size truly exceeds 32 bits. Extraction supports ZIP64 too.
+- **In-place ZIP prefix shift**: the zip archive is written first as a stream, then moved backwards by `pad` bytes inside the output file to make room for the prefix filler — no in-memory archive and no temporary copy.
+- **Dynamic disk checks**: compression checks for `2 × source + target + 256 MiB` free space up front; `maxSource` / `maxUpload` are derived from free disk space; disk-full conditions return clear error messages.
+- **Streaming CLI**: `bloatcodec compress` no longer `fs::read`s the whole source file.
+- **UI**: the fixed "single file ≤ 512 MB" hint is replaced by "unlimited file size (limited only by free disk space)"; the version badge is v2.1.0.
+
 ## Features
 
 - **Drag & drop**: drop any file, pick GZ or ZIP output, "compress" by target size or bloat ratio
@@ -74,7 +86,8 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 - **Extract & verify**: drop the generated archive back on the right to restore it with the standard decoder and preview text files
 - **Unlock the limit**: default target cap is 512 MiB; one click in the UI unlocks 1 / 2 / 4 / 8 GiB or a custom value (hard cap 8 GiB, subject to free disk space)
 - **History**: recent outputs with download and "show in folder" actions
-- **Streaming engine**: writing, read-back verification and extraction are all streamed; memory use is independent of the target size
+- **Any file size**: upload, compression, verification and extraction are fully streamed; the source size is limited only by free disk space; ZIP64 kicks in automatically at ≥ 4 GiB
+- **Streaming engine**: writing, read-back verification and extraction are all streamed; memory use is independent of both source and target size
 - **Empty files are ∞**: a 0-byte source can "bloat" to any size and still extracts to 0 bytes
 - **Single-file distribution**: double-click on Windows; one `.app` on macOS
 
@@ -194,15 +207,16 @@ Ratio = output bytes ÷ source bytes.
 - Default cap **512 MiB**: the highest finite ratio for a non-empty file is 512 MiB ÷ 1 B = **536,870,912×**
 - The UI's "Unlock limit" can raise it to **1 / 2 / 4 / 8 GiB** (hard cap 8 GiB, and free disk space must be ≥ 2 × new cap + 256 MiB)
 - `bloatcodec serve --max-target 2G` changes the initial cap at startup
-- Source upload cap is fixed at 512 MiB; after unlocking, the extraction upload cap grows with the target cap
+- Source size is unlimited: the web upload is streamed to disk and limited only by free space (compression checks for 2 × source + target + 256 MiB free first); ZIP mode uses ZIP64 for sources ≥ 4 GiB, and the extraction upload cap is derived from free disk space as well
 
 ### Why it can really reach the cap
 
 The engine is fully streaming (`src/engine.rs`):
 
-- `write_gz` / `write_zip`: write member by member, 1 MiB chunk by chunk; memory use is independent of target size
-- `verify_file`: streams the archive back through `flate2`'s standard gzip / zip decoding logic and checks SHA-256
-- `decode_file`: streams the upload to a temp file first, then restores it with the standard decoding logic (the ZIP parser handles arbitrary prefixes and both stored and deflate methods)
+- `write_gz_stream` / `write_gz_file`: stream the source through `GzEncoder` into the data member, then append empty members 1 MiB at a time; memory use is independent of both source and target size
+- `write_zip_stream` / `write_zip_file`: stream-deflate the archive (local header written with placeholders, then seek back to patch CRC and sizes), then shift it in place to make room for the prefix bloat zone; ZIP64 is enabled automatically at ≥ 4 GiB
+- Web upload: the request body is streamed to a temp file while SHA-256 is computed, never buffered in memory; `maxSource` / `maxUpload` are derived from free disk space
+- `verify_file` / `decode_file`: stream the archive back through `flate2`'s standard gzip / zip decoding logic (the ZIP parser handles arbitrary prefixes, stored / deflate and ZIP64)
 - The pseudo-random filler is a ChaCha20 keystream (seed = `SHA-256("BloatCodec/BC-1" + SHA-256(source))`), so no large buffers proportional to the target size are allocated
 
 ## Benchmarks
@@ -217,6 +231,11 @@ Measured on Windows x64 (Rust 1.100.1, release build):
 | 0 B → 4 MiB `.gz` | Displays ∞×; `gzip -dc` yields 0 bytes; verification passes |
 | 17 B → 8 MiB `.gz` / `.zip` | 493,447.5×; GNU gzip / Info-ZIP unzip verify cleanly |
 | Full UI flow (headless Chrome) | Select → compress → download → extract & verify → unlock 1 GiB → restore default → ZIP compress → quit; no JS errors, no horizontal overflow at 390 px |
+| 600 MiB source → 8 MiB `.gz` (web API streaming upload) | ~4 s end to end (1.3 s compress + verify); `gzip -t` passes, `gzip -dc` restores 629,145,600 B |
+| 600 MiB source → 8 MiB `.zip` (web API streaming upload) | ~4 s end to end (1.7 s compress + verify); `unzip -t` / `bsdtar -xOf` agree |
+| 4.4 GB source → 8 MiB `.gz` (CLI) | ~11.7 s including read-back verification; `gzip -t` passes, `gzip -dc` restores 4,400,000,000 B |
+| 4.4 GB source → 8 MiB `.zip` (CLI, ZIP64) | ~11 s; `bsdtar` / `unzip -t` / Python `zipfile` all read 4,400,000,000 B; web API extraction restores 4.4 GB (~30 s, disk-write bound) |
+| Full UI flow with a 600 MiB file (headless Chrome) | Select 600 MiB → compress to 8 MiB → extract back to 600 MiB in the UI; no JS errors, no horizontal overflow at 390 px |
 | Binary size | `BloatCodec-Windows-x64.exe` **1.2 MB** (icon, version info and embedded front end included) |
 
 ## Compatibility
@@ -237,11 +256,11 @@ Measured on Windows x64 (Rust 1.100.1, release build):
 
 ```
 .
-├── Cargo.toml / Cargo.lock     # Rust package (version 2.0.0) and locked dependencies
+├── Cargo.toml / Cargo.lock     # Rust package (version 2.1.0) and locked dependencies
 ├── build.rs                    # Embeds icon and version resources on Windows
 ├── src/
 │   ├── lib.rs                  # Shared constants, human/parse_size helpers
-│   ├── engine.rs               # BC-1 engine: write_gz / write_zip / decode_file / verify_file + unit tests
+│   ├── engine.rs               # BC-1 engine: streaming write_gz_stream / write_zip_stream / decode_file / verify_file (incl. ZIP64) + 12 unit tests
 │   ├── server.rs               # Local HTTP server (127.0.0.1) and all API routes
 │   ├── cli.rs                  # CLI: serve / compress / decompress / demo
 │   └── bin/
@@ -270,7 +289,7 @@ Measured on Windows x64 (Rust 1.100.1, release build):
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/api/status` | Version, engine (`"engine": "rust"`), current cap, hard cap, free disk space |
+| `GET` | `/api/status` | Version, engine (`"engine": "rust"`), current cap, hard cap, free disk space, dynamic `maxSource` / `maxUpload` |
 | `POST` | `/api/compress?name=&format=gz\|zip&size=\|ratio=` | Request body is the source bytes; streams output and verifies it |
 | `POST` | `/api/decompress?name=` | Request body is the archive bytes; streams extraction |
 | `POST` | `/api/config` | `{"maxTarget": bytes}` unlock / adjust the cap |
@@ -324,6 +343,9 @@ Every empty member is a fully valid gzip member: FEXTRA is a field the spec requ
 **How big can it theoretically get?**
 No format-level limit. In practice you are bounded by the target size cap (512 MiB by default, unlockable to 8 GiB) and free disk space. A 0-byte source has ratio ∞.
 
+**How large can the source file be?**
+Any size — only free disk space limits it. The web upload is streamed to a temporary file while SHA-256 is computed, so the source is never loaded into memory; compression checks for `2 × source + target + 256 MiB` free space up front. ZIP mode enables ZIP64 automatically for sources ≥ 4 GiB, and extraction supports ZIP64 as well.
+
 **Why not use gzip FNAME / FCOMMENT to stuff data?**
 Those fields have no length limit, so a single empty member could carry arbitrarily many bytes (1 MB + 1 MB fields were verified with GNU gzip and Python). But it does not improve the ratio (the filler itself counts toward output size), and Python's gzip reads FNAME byte by byte, which is slower and less portable than 64 KiB FEXTRA members — so it is not the default.
 
@@ -345,4 +367,4 @@ The output is exactly the target size you set. Check your free space before tryi
 
 ---
 
-<sub>BloatCodec BC-1 · v2.0.0 (Rust) · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>
+<sub>BloatCodec BC-1 · v2.1.0 (Rust) · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>

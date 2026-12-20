@@ -11,12 +11,12 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 
 use crate::{engine, human, outln, ALGO_VERSION, APP_VERSION};
 
-pub const MAX_UPLOAD: u64 = 512 * 1024 * 1024;
-/// 源文件上传上限（读入内存压缩，不随解锁放宽）。
-pub const MAX_SOURCE: u64 = 512 * 1024 * 1024;
+/// 流式上传 / 压缩期间预留的磁盘安全余量。
+pub const DISK_RESERVE: u64 = 256 * 1024 * 1024;
 /// 默认目标体积上限（1 字节源文件 → 最高 536,870,912×）。
 pub const MAX_TARGET: u64 = 512 * 1024 * 1024;
 /// 前端“解锁上限”的硬顶（还受磁盘可用空间约束）。
@@ -37,7 +37,6 @@ pub struct ServeOptions {
 pub struct AppState {
     pub out_dir: PathBuf,
     pub max_target: AtomicU64,
-    pub max_upload: AtomicU64,
     pub hard_max_target: AtomicU64,
     jobs: Mutex<Vec<Value>>,
     counter: AtomicU64,
@@ -87,6 +86,15 @@ impl From<io::Error> for ConnError {
 
 fn api<T>(status: u16, msg: impl Into<String>) -> Result<T, ConnError> {
     Err(ConnError::Api(status, msg.into()))
+}
+
+fn disk_free(dir: &Path) -> u64 {
+    fs2::available_space(dir).unwrap_or(0)
+}
+
+/// 单次上传上限：只受磁盘剩余空间限制（留出安全余量），源文件大小没有固定上限。
+fn upload_limit(free: u64) -> u64 {
+    free.saturating_sub(DISK_RESERVE)
 }
 
 // --------------------------------------------------------------------------
@@ -499,18 +507,19 @@ fn route(
     match method {
         "GET" => {
             if path == "/api/status" {
-                let free = fs2::available_space(&state.out_dir).unwrap_or(0);
+                let free = disk_free(&state.out_dir);
+                let limit = upload_limit(free);
                 let payload = json!({
                     "ok": true,
                     "version": APP_VERSION,
                     "algorithm": ALGO_VERSION,
                     "engine": "rust",
                     "outDir": state.out_dir.to_string_lossy(),
-                    "maxUpload": state.max_upload.load(Ordering::Relaxed),
+                    "maxUpload": limit,
                     "maxTarget": state.max_target.load(Ordering::Relaxed),
                     "defaultMaxTarget": MAX_TARGET,
                     "hardMaxTarget": state.hard_max_target.load(Ordering::Relaxed),
-                    "maxSource": MAX_SOURCE,
+                    "maxSource": limit,
                     "freeDisk": free,
                 });
                 respond_json(writer, 200, &payload)?;
@@ -637,7 +646,7 @@ fn handle_compress(
     content_length: Option<u64>,
     expect_continue: bool,
 ) -> Result<(), ConnError> {
-    let data = read_body(reader, writer, content_length, expect_continue, MAX_SOURCE)?;
+    let length = content_length.unwrap_or(0);
     let fmt = q1(query, "format", "gz").to_lowercase();
     if fmt != "gz" && fmt != "zip" {
         return api(400, "format 只能是 gz 或 zip");
@@ -664,7 +673,7 @@ fn handle_compress(
         if !(ratio > 0.0) || !ratio.is_finite() {
             return api(400, "膨胀倍率必须大于 0");
         }
-        ((data.len() as f64) * ratio).round() as u64
+        ((length as f64) * ratio).round() as u64
     } else {
         return api(400, "需要提供 size 或 ratio");
     };
@@ -676,49 +685,98 @@ fn handle_compress(
     }
 
     fs::create_dir_all(&state.out_dir)?;
-    let free = fs2::available_space(&state.out_dir).unwrap_or(0);
-    if target.saturating_add(64 * 1024 * 1024) > free {
+    let free = disk_free(&state.out_dir);
+    // 峰值磁盘占用：上传的源文件临时副本 + 输出文件（最坏情况约 源大小 + 目标）
+    let need = length
+        .saturating_mul(2)
+        .saturating_add(target)
+        .saturating_add(DISK_RESERVE);
+    if need > free {
         return api(
             400,
             format!(
-                "磁盘剩余空间不足：目标 {}，当前可用 {}",
+                "磁盘剩余空间不足：源文件 {} + 目标 {} 至少需要 {} 可用（当前 {}）",
+                human(length),
                 human(target),
+                human(need),
                 human(free)
             ),
         );
     }
+    if expect_continue && length > 0 {
+        writer.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
+        writer.flush()?;
+    }
+
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp_path = state
+        .out_dir
+        .join(format!(".upload-{}-{}.tmp", std::process::id(), nanos));
+
+    // 上传内容流式落临时文件（不读进内存），同时计算源文件 SHA-256：任意大小的源文件都能处理
+    let mut hasher = Sha256::new();
+    let save_result = (|| -> io::Result<()> {
+        let mut fh = BufWriter::with_capacity(1 << 20, File::create(&tmp_path)?);
+        let mut remaining = length;
+        let mut chunk = vec![0u8; 256 * 1024];
+        while remaining > 0 {
+            let want = remaining.min(chunk.len() as u64) as usize;
+            let n = reader.read(&mut chunk[..want])?;
+            if n == 0 {
+                break;
+            }
+            fh.write_all(&chunk[..n])?;
+            hasher.update(&chunk[..n]);
+            remaining -= n as u64;
+        }
+        fh.flush()?;
+        if remaining > 0 {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "上传中断"));
+        }
+        Ok(())
+    })();
+    if let Err(e) = save_result {
+        let _ = fs::remove_file(&tmp_path);
+        return api(400, format!("上传失败：{}", e));
+    }
+    let source_hash = engine::hex(&hasher.finalize());
 
     let out_name = format!("{}{}", name, if fmt == "gz" { ".gz" } else { ".zip" });
     let out_path = unique_path(&state.out_dir, &out_name);
-    let source_hash = engine::sha256_hex(&data);
 
     let t0 = Instant::now();
-    let write_result = (|| -> io::Result<(u64, u64, String, u64, u64)> {
-        let mut fh = BufWriter::with_capacity(1 << 20, File::create(&out_path)?);
-        let (total, count_or_pad, detail, members, pad) = if fmt == "gz" {
-            let (total, count) = engine::write_gz(&data, target, &mut fh)?;
-            (
+    let write_result = (|| -> io::Result<(u64, String, u64, u64)> {
+        if fmt == "gz" {
+            let out_file = File::create(&out_path)?;
+            let mut fh = BufWriter::with_capacity(1 << 20, out_file);
+            let (total, count, _size, _sha) =
+                engine::write_gz_file(&tmp_path, target, &mut fh, Some(&source_hash))?;
+            fh.flush()?;
+            Ok((
                 total,
-                count,
                 format!("gzip · 1 个数据成员 + {} 个空成员", count),
                 count,
                 0u64,
-            )
+            ))
         } else {
-            let (total, pad) = engine::write_zip(&data, &name, target, &mut fh)?;
-            (
+            let mut fh = engine::create_rw(&out_path)?;
+            let (total, pad, _size, _sha) =
+                engine::write_zip_file(&tmp_path, &name, target, &mut fh)?;
+            fh.flush()?;
+            Ok((
                 total,
-                pad,
                 format!("zip · 前缀膨胀区 {}", human(pad)),
                 0u64,
                 pad,
-            )
-        };
-        fh.flush()?;
-        Ok((total, count_or_pad, detail, members, pad))
+            ))
+        }
     })();
+    let _ = fs::remove_file(&tmp_path);
 
-    let (total, _count_or_pad, detail, members, pad) = match write_result {
+    let (total, detail, members, pad) = match write_result {
         Ok(v) => v,
         Err(e) => {
             let _ = fs::remove_file(&out_path);
@@ -728,11 +786,11 @@ fn handle_compress(
     let verified = engine::verify_file(&out_path, &fmt, &source_hash);
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
-    let infinite = data.is_empty();
+    let infinite = length == 0;
     let ratio_value: Option<f64> = if infinite {
         None
     } else {
-        Some(total as f64 / data.len() as f64)
+        Some(total as f64 / length as f64)
     };
     let job_id = state.new_id();
     let output_name = out_path
@@ -744,7 +802,7 @@ fn handle_compress(
         "kind": "compress",
         "format": fmt,
         "sourceName": name,
-        "sourceSize": data.len(),
+        "sourceSize": length,
         "outputName": output_name,
         "outputSize": total,
         "ratio": ratio_value,
@@ -773,7 +831,7 @@ fn handle_compress(
     outln!(
         "[compress] {}  {} -> {}  ({}, {})  verified={}",
         name,
-        human(data.len() as u64),
+        human(length),
         human(total),
         ratio_text,
         detail,
@@ -795,11 +853,17 @@ fn handle_decompress(
     if length == 0 {
         return api(400, "文件是空的");
     }
-    let max_upload = state.max_upload.load(Ordering::Relaxed);
+    let free = disk_free(&state.out_dir);
+    let max_upload = upload_limit(free);
     if length > max_upload {
         return api(
             413,
-            format!("文件太大（{}），上限 {}", human(length), human(max_upload)),
+            format!(
+                "文件太大（{}），上限 {}（磁盘可用 {}）",
+                human(length),
+                human(max_upload),
+                human(free)
+            ),
         );
     }
     if expect_continue {
@@ -828,7 +892,7 @@ fn handle_decompress(
         .join(format!(".upload-{}-{}.tmp", std::process::id(), nanos));
     let out_path = unique_path(&state.out_dir, &out_name);
 
-    // 上传内容先流式落盘，再用标准解码逻辑流式解压，512 MiB 的包也不会吃内存
+    // 上传内容先流式落盘，再用标准解码逻辑流式解压：归档再大也不占内存
     let save_result = (|| -> io::Result<()> {
         let mut fh = BufWriter::with_capacity(1 << 20, File::create(&tmp_path)?);
         let mut remaining = length;
@@ -860,6 +924,9 @@ fn handle_decompress(
         Ok(v) => v,
         Err(_) => {
             let _ = fs::remove_file(&out_path);
+            if disk_free(&state.out_dir) < 64 * 1024 * 1024 {
+                return api(400, "磁盘剩余空间不足，无法解压还原");
+            }
             return api(400, "不是有效的 gzip / zip 文件，无法解压");
         }
     };
@@ -938,8 +1005,8 @@ fn handle_config(
     let new_max = new_max as u64;
 
     fs::create_dir_all(&state.out_dir)?;
-    let free = fs2::available_space(&state.out_dir).unwrap_or(0);
-    let need = new_max.saturating_mul(2).saturating_add(256 * 1024 * 1024);
+    let free = disk_free(&state.out_dir);
+    let need = new_max.saturating_mul(2).saturating_add(DISK_RESERVE);
     if free < need {
         return api(
             400,
@@ -953,8 +1020,7 @@ fn handle_config(
     }
 
     state.max_target.store(new_max, Ordering::Relaxed);
-    let max_upload = MAX_UPLOAD.max(new_max);
-    state.max_upload.store(max_upload, Ordering::Relaxed);
+    let max_upload = upload_limit(free);
     outln!(
         "[config] 目标上限 -> {}（1 字节源文件最高 {}×）",
         human(new_max),
@@ -982,13 +1048,7 @@ fn handle_reveal(
     content_length: Option<u64>,
     expect_continue: bool,
 ) -> Result<(), ConnError> {
-    let raw = read_body(
-        reader,
-        writer,
-        content_length,
-        expect_continue,
-        MAX_UPLOAD,
-    )?;
+    let raw = read_body(reader, writer, content_length, expect_continue, 1024 * 1024)?;
     let payload: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
     let job_id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
     let job = if job_id.is_empty() {
@@ -1046,7 +1106,6 @@ pub fn serve(opts: ServeOptions) -> i32 {
     let state = Arc::new(AppState {
         out_dir: out_dir.clone(),
         max_target: AtomicU64::new(max_target),
-        max_upload: AtomicU64::new(MAX_UPLOAD.max(max_target)),
         hard_max_target: AtomicU64::new(HARD_MAX_TARGET.max(max_target)),
         jobs: Mutex::new(Vec::new()),
         counter: AtomicU64::new(0),

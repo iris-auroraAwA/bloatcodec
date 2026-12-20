@@ -10,6 +10,8 @@
 
 **v2.0.0：Rust 原生重写** —— 单文件可执行程序约 1.2 MB（v1 的 PyInstaller 包为 8.5 MB），零运行时依赖，启动即用；算法（BC-1）、HTTP API 与前端界面保持兼容。
 
+**v2.1.0：任意大小文件** —— 源文件不再有 512 MiB 上限：上传、压缩、校验、解压全程流式，源文件大小只受磁盘剩余空间限制；ZIP 模式源文件 ≥ 4 GiB 时自动启用 ZIP64。
+
 ![界面截图](docs/screenshot.png)
 
 ## 目录
@@ -17,6 +19,7 @@
 - [这是什么](#这是什么)
 - [下载与快速开始](#下载与快速开始)
 - [2.0 有什么变化](#20-有什么变化)
+- [2.1 有什么变化](#21-有什么变化)
 - [功能特性](#功能特性)
 - [使用说明](#使用说明)
 - [命令行用法](#命令行用法)
@@ -41,9 +44,9 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 
 | 平台 | 文件 | 使用方式 |
 |---|---|---|
-| Windows 10/11 x64（图形界面） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.0.0/BloatCodec-Windows-x64.exe) | 双击运行（无黑色控制台窗口），自动打开浏览器界面；点界面右上角「退出应用」即可退出 |
-| Windows 10/11 x64（命令行） | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.0.0/bloatcodec-cli-windows-x64.exe) | 在终端里执行 `bloatcodec-cli-windows-x64.exe compress ...` 等子命令 |
-| macOS 11+（通用二进制 arm64 + x86_64） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.0.0/BloatCodec-macOS.zip) | 由 GitHub Actions 在 `macos-latest` 上用 `lipo` 合成的原生 `.app`；解压后双击，未签名首次打开请右键 →「打开」；输出目录 `~/BloatCodec/output` |
+| Windows 10/11 x64（图形界面） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-Windows-x64.exe) | 双击运行（无黑色控制台窗口），自动打开浏览器界面；点界面右上角「退出应用」即可退出 |
+| Windows 10/11 x64（命令行） | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/bloatcodec-cli-windows-x64.exe) | 在终端里执行 `bloatcodec-cli-windows-x64.exe compress ...` 等子命令 |
+| macOS 11+（通用二进制 arm64 + x86_64） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-macOS.zip) | 由 GitHub Actions 在 `macos-latest` 上用 `lipo` 合成的原生 `.app`；解压后双击，未签名首次打开请右键 →「打开」；输出目录 `~/BloatCodec/output` |
 | 任意平台（源码） | 仓库源码 | `cargo build --release`（需要 stable Rust 工具链），产物在 `target/release/` |
 
 > **macOS 版说明**：`BloatCodec-macOS.zip` 内含真正的 Mach-O 通用二进制（Intel 与 Apple Silicon 都能原生运行），不再需要本机安装 Python。未做 Apple 公证 / 签名，首次打开若被 Gatekeeper 拦截：右键 →「打开」，或执行 `xattr -dr com.apple.quarantine BloatCodec.app`。
@@ -66,6 +69,15 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 
 > 说明：BC-1 的格式（空成员布局、ZIP 前缀结构）完全一致；由于压缩器由 zlib 换成 miniz_oxide、填充字节由 MT19937 换成 ChaCha20，v1 与 v2 对同一输入生成的**字节流不同**，但都是标准 gzip / zip，解压结果相同。v2 生成的归档 v1 也能正常解压（反之亦然）。
 
+## 2.1 有什么变化
+
+- **任意大小文件**：`/api/compress` 上传改为流式写入临时文件并同步计算 SHA-256，引擎新增流式 `write_gz_stream` / `write_zip_stream` / `write_zip_file`，不再把源文件读入内存；源文件大小只受磁盘剩余空间限制（v2.0.0 固定 512 MiB）。
+- **ZIP64**：ZIP 模式在源文件 ≥ 4 GiB（阈值 4 GiB − 16 MiB，覆盖 deflate 最坏膨胀）时自动启用 ZIP64：本地头与中央目录带 0x0001 extra field，中央目录偏移/大小真正超出 32 位时再写 ZIP64 EOCD + locator；解压同样支持 ZIP64。
+- **ZIP 前缀原地搬移**：先流式写出 zip 归档，再在输出文件内把归档倒序后移 `pad` 字节、开头写入填充区，不需要在内存或临时文件里拼出整个归档。
+- **动态磁盘检查**：压缩前检查 `2 × 源文件 + 目标 + 256 MiB` 可用空间；`maxSource` / `maxUpload` 改为按磁盘可用空间动态计算；磁盘写满时返回明确提示。
+- **命令行同步流式**：`bloatcodec compress` 不再 `fs::read` 整个源文件。
+- **前端**：移除“单个文件 ≤ 512 MB”的固定限制提示，改为“不限文件大小（仅受磁盘剩余空间限制）”；版本徽标 v2.1.0。
+
 ## 功能特性
 
 - **拖拽即用**：拖入任意文件，选择 GZ / ZIP 输出格式，按目标体积或膨胀倍率“压缩”
@@ -74,7 +86,8 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 - **解压验证**：把生成的压缩包拖回右侧，用标准解码器还原并预览文本内容
 - **解锁上限**：默认目标上限 512 MiB，前端可一键解锁到 1 / 2 / 4 / 8 GiB 或自定义（硬顶 8 GiB，受磁盘空间约束）
 - **历史记录**：最近生成的文件列表，支持下载与「在文件夹中显示」
-- **流式引擎**：写出、回读校验、解压全部流式处理，内存占用与目标体积无关
+- **任意大小文件**：上传、压缩、校验、解压全程流式，源文件大小只受磁盘剩余空间限制；ZIP 模式 ≥ 4 GiB 自动 ZIP64
+- **流式引擎**：写出、回读校验、解压全部流式处理，内存占用与源文件大小、目标体积都无关
 - **空文件倍率 ∞**：0 字节源文件可以“膨胀”到任意体积，解压后仍是 0 字节
 - **单文件分发**：Windows 双击即用；macOS 一个 `.app` 搞定
 
@@ -193,15 +206,16 @@ flowchart LR
 - 默认上限 **512 MiB**：非空文件最高 512 MiB ÷ 1 B = **536,870,912×**
 - 前端「解锁上限」可调到 **1 / 2 / 4 / 8 GiB**（硬顶 8 GiB，且需要磁盘可用空间 ≥ 2 × 新上限 + 256 MiB）
 - 也可以用 `bloatcodec serve --max-target 2G` 修改启动时的默认上限
-- 源文件上传上限固定 512 MiB；解锁后解压上传上限随上限同步放宽
+- 源文件大小不限：Web 端上传流式落盘，只受磁盘剩余空间限制（压缩前会检查 2 × 源文件 + 目标 + 256 MiB 可用空间）；ZIP 模式源文件 ≥ 4 GiB 自动启用 ZIP64，解压上传上限同样按磁盘可用空间动态计算
 
 ### 为什么能真正写到上限
 
 引擎全部为流式实现（`src/engine.rs`）：
 
-- `write_gz` / `write_zip`：逐成员、逐 1 MiB 块写盘，内存占用与目标体积无关
-- `verify_file`：用 `flate2` 的标准 gzip / zip 解码逻辑流式回读并校验 SHA-256
-- `decode_file`：上传先流式落临时文件，再用标准解码逻辑流式还原（ZIP 解析支持任意前缀、stored / deflate 两种方式）
+- `write_gz_stream` / `write_gz_file`：源文件 → `GzEncoder` 流式写出数据成员，再逐空成员、逐 1 MiB 块写盘；内存占用与源文件大小、目标体积都无关
+- `write_zip_stream` / `write_zip_file`：流式 deflate 写出归档（本地头先占位、压完 seek 回填 CRC 与大小），再原地后移腾出前缀膨胀区；≥ 4 GiB 自动 ZIP64
+- Web 上传：请求体流式落临时文件并同步计算 SHA-256，不读进内存；`maxSource` / `maxUpload` 按磁盘剩余空间动态计算
+- `verify_file` / `decode_file`：用 `flate2` 的标准 gzip / zip 解码逻辑流式回读校验 / 还原（ZIP 解析支持任意前缀、stored / deflate、ZIP64）
 - 伪随机填充由 ChaCha20 密钥流生成（种子 = `SHA-256("BloatCodec/BC-1" + SHA-256(源文件))`），不分配与目标体积相关的大块内存
 
 ## 实测数据
@@ -216,6 +230,11 @@ flowchart LR
 | 0 B → 4 MiB `.gz` | 显示 ∞×，`gzip -dc` 得到 0 字节，校验通过 |
 | 17 B → 8 MiB `.gz` / `.zip` | 493,447.5×，GNU gzip / Info-ZIP unzip 校验通过 |
 | 界面全流程（无头 Chrome） | 选择 → 压缩 → 下载 → 解压验证 → 解锁 1 GiB → 恢复默认 → ZIP 压缩 → 退出，无 JS 报错，390px 移动端无横向溢出 |
+| 600 MiB 源文件 → 8 MiB `.gz`（Web API 流式上传） | 端到端约 4 s（压缩 + 校验 1.3 s）；`gzip -t` 通过、`gzip -dc` 还原 629,145,600 B |
+| 600 MiB 源文件 → 8 MiB `.zip`（Web API 流式上传） | 端到端约 4 s（压缩 + 校验 1.7 s）；`unzip -t` / `bsdtar -xOf` 一致 |
+| 4.4 GB 源文件 → 8 MiB `.gz`（CLI） | 约 11.7 s（含回读校验）；`gzip -t` 通过、`gzip -dc` 还原 4,400,000,000 B |
+| 4.4 GB 源文件 → 8 MiB `.zip`（CLI，ZIP64） | 约 11 s；`bsdtar` / `unzip -t` / Python `zipfile` 均读出 4,400,000,000 B；Web API 解压还原 4.4 GB（约 30 s，磁盘写入受限） |
+| 界面全流程（无头 Chrome，600 MiB 大文件） | 选择 600 MiB 文件 → 压成 8 MiB → 界面解压还原 600 MiB，无 JS 报错，390px 移动端无横向溢出 |
 | 二进制体积 | `BloatCodec-Windows-x64.exe` **1.2 MB**（含图标、版本信息与内嵌前端） |
 
 ## 兼容性
@@ -236,11 +255,11 @@ flowchart LR
 
 ```
 .
-├── Cargo.toml / Cargo.lock     # Rust 包定义（版本 2.0.0）与依赖锁定
+├── Cargo.toml / Cargo.lock     # Rust 包定义（版本 2.1.0）与依赖锁定
 ├── build.rs                    # Windows 下嵌入图标与版本信息资源
 ├── src/
 │   ├── lib.rs                  # 公共常量、human/parse_size 等小工具
-│   ├── engine.rs               # BC-1 引擎：write_gz / write_zip / decode_file / verify_file + 单元测试
+│   ├── engine.rs               # BC-1 引擎：流式 write_gz_stream / write_zip_stream / decode_file / verify_file（含 ZIP64）+ 12 个单元测试
 │   ├── server.rs               # 本地 HTTP 服务（127.0.0.1）与全部 API
 │   ├── cli.rs                  # 命令行：serve / compress / decompress / demo
 │   └── bin/
@@ -269,7 +288,7 @@ flowchart LR
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| `GET` | `/api/status` | 版本、引擎（`"engine": "rust"`）、当前上限、硬顶、磁盘可用空间 |
+| `GET` | `/api/status` | 版本、引擎（`"engine": "rust"`）、当前上限、硬顶、磁盘可用空间、动态 `maxSource` / `maxUpload` |
 | `POST` | `/api/compress?name=&format=gz\|zip&size=\|ratio=` | 请求体为源文件字节；流式写出并校验 |
 | `POST` | `/api/decompress?name=` | 请求体为归档字节；流式解压 |
 | `POST` | `/api/config` | `{"maxTarget": 字节数}` 解锁 / 调整上限 |
@@ -323,6 +342,9 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 **理论上能膨胀到多大？**
 格式层面无上限。实际受目标体积上限（默认 512 MiB，可解锁到 8 GiB）和磁盘剩余空间限制。0 字节源文件的倍率是 ∞。
 
+**支持多大的源文件？**
+任意大小，只受磁盘剩余空间限制。Web 端上传会流式写入临时文件并同步计算 SHA-256，不会把源文件读进内存；压缩前会检查 `2 × 源文件 + 目标 + 256 MiB` 的可用空间。ZIP 模式源文件 ≥ 4 GiB 自动启用 ZIP64，解压也支持 ZIP64。
+
 **为什么不用 gzip 的 FNAME / FCOMMENT 来塞数据？**
 这两个字段没有长度上限，单个空成员就能携带任意多字节（实测 1 MB + 1 MB 字段可被 GNU gzip 和 Python 解压）。但它不会提高倍率（填充字节本身就计入输出体积），而且 Python 的 gzip 会逐字节读取 FNAME，速度慢、兼容性不如 64 KiB FEXTRA 多成员稳妥，所以没有设为默认。
 
@@ -344,4 +366,4 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 
 ---
 
-<sub>BloatCodec BC-1 · v2.0.0（Rust）· 仅供娱乐与学习：它是一份关于「压缩格式冗余可以有多大」的工程玩笑，请勿用于任何恶意目的。</sub>
+<sub>BloatCodec BC-1 · v2.1.0（Rust）· 仅供娱乐与学习：它是一份关于「压缩格式冗余可以有多大」的工程玩笑，请勿用于任何恶意目的。</sub>

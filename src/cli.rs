@@ -112,7 +112,7 @@ fn cmd_serve(args: &[String]) -> i32 {
     })
 }
 
-fn resolve_target(data_len: usize, size: Option<u64>, ratio: Option<f64>) -> u64 {
+fn resolve_target(data_len: u64, size: Option<u64>, ratio: Option<f64>) -> u64 {
     match size {
         Some(s) => s,
         None => {
@@ -122,20 +122,20 @@ fn resolve_target(data_len: usize, size: Option<u64>, ratio: Option<f64>) -> u64
     }
 }
 
-fn report(src: &str, src_len: usize, out: &str, out_len: u64, detail: &str, ok: bool) -> bool {
+fn report(src: &str, src_len: u64, out: &str, out_len: u64, detail: &str, ok: bool) -> bool {
     let ratio = if src_len == 0 {
         "∞（源文件为空）".to_string()
     } else {
         format!("{:.1}x", out_len as f64 / src_len as f64)
     };
-    outln!("  源文件      : {}  ({})", src, human(src_len as u64));
+    outln!("  源文件      : {}  ({})", src, human(src_len));
     outln!("  压缩后      : {}  ({})  [{}]", out, human(out_len), detail);
     outln!("  膨胀倍率    : {}", ratio);
     outln!(
         "  标准解码校验: {}  (解压还原 {}, SHA-256 {})",
         if ok { "通过 ✓" } else { "失败 ✗" },
         if ok {
-            human(src_len as u64)
+            human(src_len)
         } else {
             "?".to_string()
         },
@@ -220,14 +220,14 @@ fn cmd_compress(args: &[String]) -> i32 {
         outln!("format 只能是 gz 或 zip");
         return 2;
     }
-    let data = match fs::read(&src) {
-        Ok(d) => d,
+    let source_len = match fs::metadata(&src) {
+        Ok(m) => m.len(),
         Err(e) => {
             outln!("无法读取 {}：{}", src, e);
             return 1;
         }
     };
-    let target = resolve_target(data.len(), size, ratio);
+    let target = resolve_target(source_len, size, ratio);
     let name = Path::new(&src)
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
@@ -236,27 +236,42 @@ fn cmd_compress(args: &[String]) -> i32 {
         format!("{}{}", src, if format == "gz" { ".gz" } else { ".zip" })
     });
 
-    let write_result = (|| -> std::io::Result<(u64, String)> {
-        let mut fh = BufWriter::with_capacity(1 << 20, File::create(&out)?);
-        let res = if format == "gz" {
-            let (total, members) = engine::write_gz(&data, target, &mut fh)?;
-            (total, format!("gzip, 1 个数据成员 + {} 个空成员", members))
+    // 全程流式：源文件多大都不读进内存
+    let write_result = (|| -> std::io::Result<(u64, String, u64, String)> {
+        if format == "gz" {
+            let mut fh = BufWriter::with_capacity(1 << 20, File::create(&out)?);
+            let (total, members, size, sha) =
+                engine::write_gz_file(Path::new(&src), target, &mut fh, None)?;
+            fh.flush()?;
+            Ok((
+                total,
+                format!("gzip, 1 个数据成员 + {} 个空成员", members),
+                size,
+                sha,
+            ))
         } else {
-            let (total, pad) = engine::write_zip(&data, &name, target, &mut fh)?;
-            (total, format!("zip, 前缀膨胀区 {}", human(pad)))
-        };
-        fh.flush()?;
-        Ok(res)
+            let mut fh = engine::create_rw(Path::new(&out))?;
+            let (total, pad, size, sha) =
+                engine::write_zip_file(Path::new(&src), &name, target, &mut fh)?;
+            fh.flush()?;
+            Ok((
+                total,
+                format!("zip, 前缀膨胀区 {}", human(pad)),
+                size,
+                sha,
+            ))
+        }
     })();
-    let (out_len, detail) = match write_result {
+    let (out_len, detail, written_size, source_sha) = match write_result {
         Ok(v) => v,
         Err(e) => {
+            let _ = fs::remove_file(&out);
             outln!("写入失败：{}", e);
             return 1;
         }
     };
-    let ok = engine::verify_file(Path::new(&out), &format, &engine::sha256_hex(&data));
-    if report(&src, data.len(), &out, out_len, &detail, ok) {
+    let ok = engine::verify_file(Path::new(&out), &format, &source_sha);
+    if report(&src, written_size, &out, out_len, &detail, ok) {
         0
     } else {
         1
@@ -387,16 +402,17 @@ fn cmd_demo(args: &[String]) -> i32 {
     for fmt in ["gz", "zip"] {
         let out_path = demo_dir.join(format!("source.txt.{}", fmt));
         let write_result = (|| -> std::io::Result<(u64, String)> {
-            let mut fh = BufWriter::with_capacity(1 << 20, File::create(&out_path)?);
-            let res = if fmt == "gz" {
+            if fmt == "gz" {
+                let mut fh = BufWriter::with_capacity(1 << 20, File::create(&out_path)?);
                 let (total, members) = engine::write_gz(&data, size, &mut fh)?;
-                (total, format!("gzip, 1 个数据成员 + {} 个空成员", members))
+                fh.flush()?;
+                Ok((total, format!("gzip, 1 个数据成员 + {} 个空成员", members)))
             } else {
+                let mut fh = engine::create_rw(&out_path)?;
                 let (total, pad) = engine::write_zip(&data, "source.txt", size, &mut fh)?;
-                (total, format!("zip, 前缀膨胀区 {}", human(pad)))
-            };
-            fh.flush()?;
-            Ok(res)
+                fh.flush()?;
+                Ok((total, format!("zip, 前缀膨胀区 {}", human(pad))))
+            }
         })();
         let (out_len, detail) = match write_result {
             Ok(v) => v,
@@ -414,7 +430,7 @@ fn cmd_demo(args: &[String]) -> i32 {
         outln!("[{} 模式]", fmt.to_uppercase());
         all_ok &= report(
             &src_path.to_string_lossy(),
-            data.len(),
+            data.len() as u64,
             &out_path.to_string_lossy(),
             out_len,
             &detail,
