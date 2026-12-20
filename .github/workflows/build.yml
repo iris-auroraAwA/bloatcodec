@@ -117,10 +117,17 @@ jobs:
           python -m PyInstaller --noconfirm --clean --windowed --name BloatCodec \
             --osx-bundle-identifier com.bloatcodec.app \
             --icon ../assets/icon.icns --add-data "../web:web" app.py
-          /usr/libexec/PlistBuddy \
-            -c "Set :CFBundleShortVersionString 1.1.0" \
-            -c "Set :CFBundleVersion 1.1.0" \
-            dist/BloatCodec.app/Contents/Info.plist
+          python - <<'PY'
+          import plistlib
+          path = "dist/BloatCodec.app/Contents/Info.plist"
+          with open(path, "rb") as fh:
+              plist = plistlib.load(fh)
+          plist["CFBundleShortVersionString"] = "1.1.0"
+          plist["CFBundleVersion"] = "1.1.0"
+          plist["CFBundleIdentifier"] = "com.bloatcodec.app"
+          with open(path, "wb") as fh:
+              plistlib.dump(plist, fh)
+          PY
           codesign --force --deep --sign - dist/BloatCodec.app
           ditto -c -k --keepParent "dist/BloatCodec.app" "dist/BloatCodec-Python-macOS-native.zip"
 
