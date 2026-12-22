@@ -19,6 +19,7 @@
 - **历史记录**：最近 40 条输出，含倍率、体积、校验状态
 - **保存到文件**：用系统文件选择器把结果导出到用户指定位置
 - **零第三方依赖**：引擎（SHA-256 / ChaCha20 / DEFLATE / ZIP）全部是纯 TS 实现，不依赖任何 npm 包或 native 库
+- **后台线程执行**：文件复制、压缩、解压、保存全部在 `CodecWorker` 工作线程完成，UI 线程只负责交互，处理大文件也不会卡死或触发系统「应用无响应」
 
 界面会自动显示版本 `v1.0.0` 与算法代号 `BC-1`。
 
@@ -43,7 +44,8 @@ harmony/
 │   │   │   │   ├── deflate.ets        # DEFLATE stored 压缩 + 完整 inflate 解压
 │   │   │   │   ├── engine.ets         # BC-1 引擎：gzip / zip 编解码 + 校验
 │   │   │   │   └── fileio.ets         # 鸿蒙 @ohos.file.fs 适配层
-│   │   │   ├── model/store.ets        # 任务编排、格式化、文件选择/保存
+│   │   │   ├── workers/CodecWorker.ets # 后台工作线程（复制/压缩/解压/保存）
+│   │   ├── model/store.ets        # 任务编排、格式化、文件选择/保存
 │   │   │   └── pages/Index.ets        # ArkUI 主界面
 │   │   └── resources/                 # 字符串、颜色、图标、页面配置
 │   └── build-profile.json5 / hvigorfile.ts / oh-package.json5

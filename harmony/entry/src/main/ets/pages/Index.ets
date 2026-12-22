@@ -4,10 +4,10 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { promptAction } from '@kit.ArkUI';
+import { picker } from '@kit.CoreFileKit';
 import {
   APP_VERSION, ALGO_VERSION, DISK_RESERVE, fmtBytes, fmtRatio, nowTime,
-  JobStore, pickFile, copyToSandbox, doCompress, doDecompress, checkTarget,
-  saveAs, outputDir, freeSpace
+  JobStore, pickFile, checkTarget, outputDir, freeSpace, CodecWorker
 } from '../model/store';
 import { JobRecord, CompressResult, DecompressResult } from '../engine/types';
 
@@ -52,6 +52,7 @@ struct Index {
 
   private ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
   private store: JobStore = new JobStore();
+  private codec: CodecWorker = new CodecWorker();
   private units: string[] = ['KB', 'MB', 'GB'];
 
   private errText(e: Object): string {
@@ -61,6 +62,10 @@ struct Index {
   aboutToAppear(): void {
     this.freeDisk = freeSpace(outputDir(this.ctx));
     this.refreshEstimate();
+  }
+
+  aboutToDisappear(): void {
+    this.codec.terminate();
   }
 
   // ---------------- 计算目标体积 ----------------
@@ -132,9 +137,9 @@ struct Index {
     try {
       const picked = await pickFile(this.ctx);
       if (!picked) return;
-      const sandboxPath = copyToSandbox(this.ctx, picked.uri, picked.name);
-      let size = 0;
-      try { size = fs.statSync(sandboxPath).size; } catch (e) { size = 0; }
+      const copied = await this.codec.copy(this.ctx.cacheDir, picked.uri, picked.name);
+      const sandboxPath = copied.path;
+      const size = copied.size;
       if (size > this.diskLimit()) {
         promptAction.showToast({ message: '文件太大，当前磁盘空间最多支持约 ' + fmtBytes(this.diskLimit()), duration: 2500 });
         return;
@@ -173,11 +178,12 @@ struct Index {
     try {
       // 在 UI 线程同步执行（ArkTS 单线程），让出一次以刷新进度
       await new Promise<void>((resolve) => setTimeout(() => resolve(), 30));
-      const result = doCompress(this.ctx, this.selectedPath, this.selectedName,
-        this.format as 'gz' | 'zip', target, (done: number, total: number) => {
+      const done = await this.codec.compress(this.ctx.filesDir, this.selectedPath, this.selectedName,
+        this.format, target, this.selectedSize, (done: number, total: number) => {
           this.progressDone = done;
           this.progressTotal = total > 0 ? total : 1;
         });
+      const result = done.result;
       this.lastResult = result;
       const ratio = this.selectedSize === 0 ? Infinity : result.outputSize / this.selectedSize;
       this.resultTitle = this.selectedName + (this.format === 'gz' ? '.gz' : '.zip');
@@ -186,7 +192,7 @@ struct Index {
         ? ('gzip · 1 个数据成员 + ' + fmtRatio(result.members) + ' 个空成员')
         : ('zip · 前缀膨胀区 ' + fmtBytes(result.padBytes));
       this.resultVerified = true;
-      this.resultSavedPath = outputDir(this.ctx) + '/' + this.resultTitle;
+      this.resultSavedPath = done.savedPath;
       const record: JobRecord = {
         id: '' + Date.now(), kind: 'compress', format: this.format,
         sourceName: this.selectedName, sourceSize: this.selectedSize,
@@ -214,18 +220,20 @@ struct Index {
     try {
       const picked = await pickFile(this.ctx);
       if (!picked) return;
-      const sandboxPath = copyToSandbox(this.ctx, picked.uri, picked.name);
+      const copied = await this.codec.copy(this.ctx.cacheDir, picked.uri, picked.name);
+      this.decPath = copied.path;
       this.decName = picked.name;
-      this.decPath = sandboxPath;
       this.decResultVisible = false;
       this.busy = true;
       this.busyLabel = '正在解压验证…';
-      await new Promise<void>((resolve) => setTimeout(() => resolve(), 30));
-      const result = doDecompress(this.ctx, sandboxPath, picked.name);
+      const done = await this.codec.decompress(this.ctx.filesDir, this.decPath, picked.name);
+      const result = done.result;
+      let preview = result.preview;
+      if (preview.length === 0) preview = '（二进制文件，无文本预览）';
       this.decDetail = result.format + ' · 还原 ' + fmtBytes(result.outputSize) +
         ' · 内部文件 ' + result.innerName + ' · SHA-256 校验通过';
-      this.decPreview = result.preview;
-      this.decSavedPath = outputDir(this.ctx) + '/' + this.decName.replace(/\.(gz|zip)$/i, '') + '.restored';
+      this.decPreview = preview;
+      this.decSavedPath = done.savedPath;
       this.decResultVisible = true;
       promptAction.showToast({ message: '解压验证通过', duration: 2000 });
     } catch (e) {
@@ -236,11 +244,20 @@ struct Index {
   }
 
   // ---------------- 保存 ----------------
+  private async saveResult(srcPath: string, fileName: string): Promise<void> {
+    const opt = new picker.DocumentSaveOptions();
+    opt.newFileNames = [fileName];
+    const dp = new picker.DocumentViewPicker(this.ctx);
+    const uris = await dp.save(opt);
+    if (uris.length === 0) return;
+    await this.codec.save(srcPath, uris[0]);
+    promptAction.showToast({ message: '已保存到选定位置', duration: 2000 });
+  }
+
   private async saveCompressed(): Promise<void> {
     if (!this.resultVisible) return;
     try {
-      const ok = await saveAs(this.ctx, this.resultSavedPath, this.resultTitle);
-      if (ok) promptAction.showToast({ message: '已保存到选定位置', duration: 2000 });
+      await this.saveResult(this.resultSavedPath, this.resultTitle);
     } catch (e) {
       promptAction.showToast({ message: '保存失败：' + this.errText(e), duration: 2500 });
     }
@@ -250,8 +267,7 @@ struct Index {
     if (!this.decResultVisible) return;
     const name = this.decName.replace(/\.(gz|zip)$/i, '') + '.restored';
     try {
-      const ok = await saveAs(this.ctx, this.decSavedPath, name);
-      if (ok) promptAction.showToast({ message: '已保存到选定位置', duration: 2000 });
+      await this.saveResult(this.decSavedPath, name);
     } catch (e) {
       promptAction.showToast({ message: '保存失败：' + this.errText(e), duration: 2500 });
     }

@@ -19,6 +19,7 @@ The "compression that makes files bigger" algorithm (BC-1) comes to HarmonyOS: a
 - **History**: last 40 outputs with ratio, size and verification status
 - **Save to file**: export results to a user-chosen location via the system file picker
 - **Zero third-party dependencies**: the engine (SHA-256 / ChaCha20 / DEFLATE / ZIP) is pure TypeScript — no npm packages, no native libs
+- **Background thread**: file copy, compression, extraction and saving all run in a `CodecWorker` thread; the UI thread only handles interaction, so large files never freeze the app
 
 The UI shows version `v1.0.0` and algorithm `BC-1` automatically.
 
