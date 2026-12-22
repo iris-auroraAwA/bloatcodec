@@ -14,8 +14,6 @@
 
 **Python 1.1.0** —— `python/` 目录下的 Python 版同步升级：流式任意大小、ZIP64、体积/倍率不设上限，与 Rust 版共享同一份前端（版本徽标与引擎名称由 `/api/status` 动态填充）。
 
-**HarmonyOS 1.0.0** —— `harmony/` 目录是鸿蒙原生版：纯 ArkTS + ArkUI，引擎与桌面版同构，功能完整对齐（任意大小 / 无上限 / GZ+ZIP / 解压验证 / 历史记录），用 DevEco Studio 打开编译（详见 [harmony/README.md](harmony/README.md)）。
-
 ![界面截图](docs/screenshot.png)
 
 ## 目录
@@ -56,7 +54,6 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 | macOS 11+（Python 1.1.0 轻量启动包） | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS.zip) | 启动脚本 + 源码（67 KB），需要本机有 `python3`；输出目录 `~/BloatCodec/output` |
 | 任意平台（Rust 源码） | 仓库源码 | `cargo build --release`（需要 stable Rust 工具链），产物在 `target/release/` |
 | 任意平台（Python 源码） | `python/` | `python python/app.py` 或 `python python/bloatcodec.py compress ...`（需要 Python 3.9+，零第三方依赖） |
-| HarmonyOS 12+（原生应用） | [`harmony/`](harmony/) | 用 DevEco Studio 打开 `harmony/` 目录，连接设备 / 模拟器运行；纯 ArkTS，零第三方依赖 |
 
 > **macOS 版说明**：Rust 版 `BloatCodec-macOS.zip` 内含真正的 Mach-O 通用二进制（Intel 与 Apple Silicon 都能原生运行），不再需要本机安装 Python；Python 1.1.0 提供原生 `.app`（PyInstaller，内置 Python）与轻量启动包（需要本机 python3）两种。所有 macOS 包都未做 Apple 公证 / 签名，首次打开若被 Gatekeeper 拦截：右键 →「打开」，或执行 `xattr -dr com.apple.quarantine BloatCodec.app`。
 >
@@ -101,7 +98,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 - **任意大小文件**：上传、压缩、校验、解压全程流式，源文件大小只受磁盘剩余空间限制；ZIP 模式 ≥ 4 GiB 自动 ZIP64
 - **流式引擎**：写出、回读校验、解压全部流式处理，内存占用与源文件大小、目标体积都无关
 - **空文件倍率 ∞**：0 字节源文件可以“膨胀”到任意体积，解压后仍是 0 字节
-- **三版本**：Rust 2.1.0（单文件 1.2 MB、零运行时）、Python 1.1.0（`python/`，标准库零依赖）与 HarmonyOS 1.0.0（`harmony/`，纯 ArkTS），格式互通
+- **双版本**：Rust 2.1.0（单文件 1.2 MB、零运行时）与 Python 1.1.0（`python/`，标准库零依赖），共享同一份前端
 - **单文件分发**：Windows 双击即用；macOS 一个 `.app` 搞定
 
 ## 使用说明
@@ -298,14 +295,6 @@ flowchart LR
 │   ├── run.bat                 # 源码方式启动（Windows）
 │   ├── scripts/                # build_windows.bat / build_macos_bundle.py
 │   └── release/                # BloatCodec-Python-Windows-x64.exe / BloatCodec-Python-macOS.zip
-├── harmony/                    # HarmonyOS 1.0.0 鸿蒙原生版（纯 ArkTS + ArkUI）
-│   ├── AppScope/               # 应用标识与资源
-│   ├── entry/src/main/ets/
-│   │   ├── engine/             # 纯 TS 引擎：crypto / deflate / engine / fileio
-│   │   ├── model/store.ets     # 任务编排、文件选择/保存
-│   │   └── pages/Index.ets     # ArkUI 主界面
-│   ├── tools/verify-engine.ts  # Node.js 交叉验证
-│   └── README.md / README.en.md
 ├── web/                        # 共享前端（Rust / Python 共用，动态版本徽标与引擎名称）
 │   ├── index.html
 │   ├── style.css
@@ -421,8 +410,8 @@ python scripts/build_macos_bundle.py
 **会占用很多磁盘吗？**
 产物就是你设定的目标体积（加上上传时的源文件临时副本，压缩完成后会自动删除）。填很大的目标体积前请确认磁盘空间，生成后可在界面「打开输出文件夹」中手动删除。
 
-**Rust 2.1.0、Python 1.1.0 和鸿蒙 1.0.0 有什么区别？**
-功能一致：同一套 BC-1 格式、流式任意大小、ZIP64、体积/倍率不设上限。Rust 版是单文件 1.2 MB 原生程序、零运行时、速度更快（1 B → 1 GiB 约 2.1 s，Python 版约 4.7 s）；Python 版在 `python/` 目录、只依赖标准库，便于阅读和修改，打包 exe 约 9.8 MB；鸿蒙版在 `harmony/` 目录，纯 ArkTS + ArkUI，用 DevEco Studio 编译成 `.hap`，界面针对手机 / 平板重新设计（不复用网页前端），核心算法与桌面版同构。三版对同一输入解压结果完全一致，但生成的字节流可能不同。
+**Rust 2.1.0 和 Python 1.1.0 有什么区别？**
+功能一致：同一套 BC-1 格式、流式任意大小、ZIP64、体积/倍率不设上限、同一份前端界面。Rust 版是单文件 1.2 MB 原生程序、零运行时、速度更快（1 B → 1 GiB 约 2.1 s，Python 版约 4.7 s）；Python 版在 `python/` 目录、只依赖标准库，便于阅读和修改，打包 exe 约 9.8 MB。
 
 ## License
 

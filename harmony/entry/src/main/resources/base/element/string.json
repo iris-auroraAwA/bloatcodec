@@ -1,7 +1,0 @@
-{
-  "string": [
-    { "name": "module_desc", "value": "BloatCodec entry module" },
-    { "name": "EntryAbility_desc", "value": "BloatCodec 主能力" },
-    { "name": "EntryAbility_label", "value": "BloatCodec" }
-  ]
-}
