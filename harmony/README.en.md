@@ -47,7 +47,9 @@ harmony/
 
 ## Build with DevEco Studio
 
-DevEco Studio 26.0 is installed on this machine. Since the CLI toolchain (hvigor / ohpm) is not on PATH, use the IDE:
+DevEco Studio 26.0 is installed on this machine. Since the CLI toolchain (hvigor / ohpm) is not on PATH, use the IDE.
+
+> **Important**: DevEco Studio **rejects project paths containing spaces**. Open the space-free copy at `C:/Users/huazi/DevEcoProjects/BloatCodec`; opening the `WorkBuddy AI/.../harmony` path directly triggers an "invalid path" error.
 
 1. Launch **DevEco Studio**
 2. `File → Open`, select this `.../bloatcodec/harmony` directory

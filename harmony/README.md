@@ -55,7 +55,9 @@ harmony/
 
 ## 用 DevEco Studio 编译运行
 
-本机已安装 DevEco Studio 26.0。由于命令行工具链（hvigor / ohpm）不在 PATH 中，请用 IDE 打开工程：
+本机已安装 DevEco Studio 26.0。由于命令行工具链（hvigor / ohpm）不在 PATH 中，请用 IDE 打开工程。
+
+> **重要**：DevEco Studio **不支持含空格的项目路径**。请用无空格路径 `C:/Users/huazi/DevEcoProjects/BloatCodec` 打开工程（即本目录的副本）；直接打开带空格的 `WorkBuddy AI/.../harmony` 会报「路径无效」。
 
 1. 启动 **DevEco Studio**
 2. `File → Open`，选择本目录 `.../bloatcodec/harmony`
