@@ -4,7 +4,7 @@
 // 注意：fs.readSync/writeSync 的 options.offset 是「文件内偏移」，故用 pos 追踪。
 // ---------------------------------------------------------------------------
 
-import { fileIo as fs } from '@kit.CoreFileKit';
+import { fileIo as fs, statfs } from '@kit.CoreFileKit';
 import { ByteSource, ByteSink, RandomSink } from './types';
 
 /** 基于文件描述符的顺序输入流。 */
@@ -52,7 +52,7 @@ export class FileSink implements ByteSink {
 
 /** 可回读的输出流（接口完整性）。 */
 export class FileRandomSink extends FileSink implements RandomSink {
-  seek(pos: number): void { this.pos = pos; fs.lseek(this.fd, pos, fs.SeekMode.SEEK_SET); }
+  seek(pos: number): void { this.pos = pos; fs.lseek(this.fd, pos, fs.WhenceType.SEEK_SET); }
   position(): number { return this.pos; }
   readAt(buf: Uint8Array, offset: number, length: number, pos: number): number {
     const b = new ArrayBuffer(length);
@@ -92,8 +92,7 @@ export function readAllBytes(path: string): Uint8Array {
 /** 磁盘可用空间（字节）。 */
 export function freeSpace(dir: string): number {
   try {
-    const s = fs.statfs(dir);
-    return s.freeBytes;
+    return statfs.getFreeSizeSync(dir);
   } catch (e) {
     return 0;
   }
@@ -129,5 +128,5 @@ export function openRead(path: string): number {
 export function openWrite(path: string): number {
   const slash = path.lastIndexOf('/');
   if (slash > 0) ensureDir(path.substring(0, slash));
-  return fs.openSync(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNCATE).fd;
+  return fs.openSync(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC).fd;
 }

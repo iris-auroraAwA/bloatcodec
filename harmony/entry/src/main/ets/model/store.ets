@@ -14,6 +14,10 @@ export const APP_VERSION: string = '1.0.0';
 export const ALGO_VERSION: string = 'BC-1';
 export const DISK_RESERVE: number = 256 * 1024 * 1024;
 
+export interface PickedFile { uri: string; name: string; }
+
+export { freeSpace } from '../engine/fileio';
+
 export function fmtBytes(n: number): string {
   if (!Number.isFinite(n)) return '∞';
   if (n < 1024) return Math.round(n) + ' B';
@@ -61,7 +65,7 @@ export function outputDir(ctx: common.UIAbilityContext): string {
 }
 
 /** 选择输入文件（DocumentViewPicker），返回 uri 与显示名。 */
-export async function pickFile(ctx: common.UIAbilityContext): Promise<{ uri: string, name: string } | null> {
+export async function pickFile(ctx: common.UIAbilityContext): Promise<PickedFile | null> {
   const options = new picker.DocumentSelectOptions();
   options.maxSelectNumber = 1;
   options.fileSuffixFilters = ['*'];
@@ -75,7 +79,8 @@ export async function pickFile(ctx: common.UIAbilityContext): Promise<{ uri: str
     const parts = uri.split('/');
     name = decodeURIComponent(parts[parts.length - 1].split('?')[0]);
   } catch (e) { /* 保留默认名 */ }
-  return { uri, name };
+  const pf: PickedFile = { uri: uri, name: name };
+  return pf;
 }
 
 /** 把 uri 复制到沙箱临时文件，返回沙箱路径（避免直接读 uri 的权限/随机访问问题）。 */
@@ -84,7 +89,7 @@ export function copyToSandbox(ctx: common.UIAbilityContext, uri: string, name: s
   try { fs.accessSync(tmpDir); } catch (e) { fs.mkdirSync(tmpDir, true); }
   const dest = uniquePath(tmpDir, name);
   const srcFd = fs.openSync(uri, fs.OpenMode.READ_ONLY).fd;
-  const dstFd = fs.openSync(dest, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNCATE).fd;
+  const dstFd = fs.openSync(dest, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC).fd;
   try {
     const buf = new ArrayBuffer(1 << 20);
     while (true) {
@@ -125,7 +130,7 @@ export function doCompress(
   } catch (e) {
     sink.close();
     try { fs.unlinkSync(outPath); } catch (e2) { /* ignore */ }
-    throw e;
+    throw new Error('' + e);
   }
   sink.close();
   return result;
@@ -154,7 +159,7 @@ export function doDecompress(
   } catch (e) {
     sink.close();
     try { fs.unlinkSync(outPath); } catch (e2) { /* ignore */ }
-    throw e;
+    throw new Error('' + e);
   }
   sink.close();
   // 用解压结果重算 preview（引擎内的 preview 基于压缩数据，这里从还原文件读）
@@ -205,7 +210,7 @@ export async function saveAs(ctx: common.UIAbilityContext, srcPath: string, file
   const dp = new picker.DocumentViewPicker(ctx);
   const uris = await dp.save(options);
   if (uris.length === 0) return false;
-  const dstFd = fs.openSync(uris[0], fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNCATE).fd;
+  const dstFd = fs.openSync(uris[0], fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC).fd;
   const srcFd = fs.openSync(srcPath, fs.OpenMode.READ_ONLY).fd;
   try {
     const buf = new ArrayBuffer(1 << 20);
