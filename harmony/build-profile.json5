@@ -7,7 +7,7 @@
         "signingConfig": "default",
         "compatibleSdkVersion": "26.0.0",
         "runtimeOS": "HarmonyOS",
-          "targetSdkVersion": "26.0.1",
+        "targetSdkVersion": "26.0.1",
         "buildOption": {
           "strictMode": {
             "caseSensitiveCheck": true,
