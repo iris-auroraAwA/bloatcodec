@@ -7,8 +7,9 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { picker } from '@kit.CoreFileKit';
 import { worker, MessageEvents, ErrorEvent } from '@kit.ArkTS';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { JobRecord, CompressResult, DecompressResult } from '../engine/types';
-import { freeSpace } from '../engine/fileio';
+import { freeSpace, uniquePath } from '../engine/fileio';
 
 export const APP_VERSION: string = '1.0.0';
 export const ALGO_VERSION: string = 'BC-1';
@@ -77,10 +78,10 @@ export async function pickFile(ctx: common.UIAbilityContext): Promise<PickedFile
   const uri = uris[0];
   let name = 'file.bin';
   try {
-    fs.statSync(uri);
     const parts = uri.split('/');
     name = decodeURIComponent(parts[parts.length - 1].split('?')[0]);
   } catch (e) { /* 保留默认名 */ }
+  if (name.length === 0) name = 'file.bin';
   const pf: PickedFile = { uri: uri, name: name };
   return pf;
 }
@@ -94,6 +95,28 @@ export function checkTarget(srcSize: number, target: number, ctx: common.UIAbili
     return '磁盘剩余空间不足：需要约 ' + fmtBytes(need) + '，当前可用 ' + fmtBytes(free);
   }
   return null;
+}
+
+
+/** 主线程异步复制 picker uri 到沙箱（系统后台完成，不阻塞 UI）。 */
+export async function copyToSandboxAsync(cacheDir: string, uri: string, name: string): Promise<CopyResult> {
+  const tmpDir = cacheDir + '/incoming';
+  try { fs.accessSync(tmpDir); } catch (e) { fs.mkdirSync(tmpDir, true); }
+  // 清洗文件名：只保留安全字符，避免超长/特殊字符导致路径异常
+  let safe = name.replace(/[\\/:*?"<>|%]/g, '_');
+  if (safe.length > 120) safe = safe.substring(0, 120);
+  const dest = uniquePath(tmpDir, safe);
+  hilog.info(0xBC1, 'BloatCodec', 'copyToSandboxAsync: dest=%{public}s', dest);
+  await fs.copyFile(uri, dest);
+  let size = 0;
+  try { size = fs.statSync(dest).size; } catch (e) { size = 0; }
+  hilog.info(0xBC1, 'BloatCodec', 'copyToSandboxAsync done: size=%{public}d', size);
+  return { path: dest, size: size };
+}
+
+/** 主线程异步保存沙箱文件到用户 uri。 */
+export async function saveToUriAsync(srcPath: string, destUri: string): Promise<void> {
+  await fs.copyFile(srcPath, destUri);
 }
 
 // ---------------------------- Worker 编排 ----------------------------------
@@ -134,7 +157,9 @@ export class CodecWorker {
   private pending: Map<string, Pending> = new Map();
 
   constructor() {
+    hilog.info(0xBC1, 'BloatCodec', 'CodecWorker: creating worker');
     this.wk = new worker.ThreadWorker('entry/ets/workers/CodecWorker.ets');
+    hilog.info(0xBC1, 'BloatCodec', 'CodecWorker: worker created');
     this.wk.onmessage = (ev: MessageEvents) => {
       const d = ev.data as WMsg;
       const id = '' + d.id;
@@ -153,6 +178,7 @@ export class CodecWorker {
       }
     };
     this.wk.onerror = (e: ErrorEvent) => {
+      hilog.error(0xBC1, 'BloatCodec', 'CodecWorker onerror');
       this.pending.forEach((p) => p.reject(new Error('worker error')));
       this.pending.clear();
     };
@@ -163,6 +189,7 @@ export class CodecWorker {
     msg.id = id;
     return new Promise<Object>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve, reject: reject, onProgress: onProgress });
+      hilog.info(0xBC1, 'BloatCodec', 'postMessage type=%{public}s id=%{public}s', msg.type, id);
       this.wk.postMessage(msg);
     });
   }

@@ -7,7 +7,7 @@ import { promptAction } from '@kit.ArkUI';
 import { picker } from '@kit.CoreFileKit';
 import {
   APP_VERSION, ALGO_VERSION, DISK_RESERVE, fmtBytes, fmtRatio, nowTime,
-  JobStore, pickFile, checkTarget, outputDir, freeSpace, CodecWorker
+  JobStore, pickFile, checkTarget, outputDir, freeSpace, CodecWorker, copyToSandboxAsync, saveToUriAsync
 } from '../model/store';
 import { JobRecord, CompressResult, DecompressResult } from '../engine/types';
 
@@ -137,7 +137,7 @@ struct Index {
     try {
       const picked = await pickFile(this.ctx);
       if (!picked) return;
-      const copied = await this.codec.copy(this.ctx.cacheDir, picked.uri, picked.name);
+      const copied = await copyToSandboxAsync(this.ctx.cacheDir, picked.uri, picked.name);
       const sandboxPath = copied.path;
       const size = copied.size;
       if (size > this.diskLimit()) {
@@ -220,7 +220,7 @@ struct Index {
     try {
       const picked = await pickFile(this.ctx);
       if (!picked) return;
-      const copied = await this.codec.copy(this.ctx.cacheDir, picked.uri, picked.name);
+      const copied = await copyToSandboxAsync(this.ctx.cacheDir, picked.uri, picked.name);
       this.decPath = copied.path;
       this.decName = picked.name;
       this.decResultVisible = false;
@@ -250,7 +250,7 @@ struct Index {
     const dp = new picker.DocumentViewPicker(this.ctx);
     const uris = await dp.save(opt);
     if (uris.length === 0) return;
-    await this.codec.save(srcPath, uris[0]);
+    await saveToUriAsync(srcPath, uris[0]);
     promptAction.showToast({ message: '已保存到选定位置', duration: 2000 });
   }
 
