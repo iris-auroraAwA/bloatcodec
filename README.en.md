@@ -14,6 +14,8 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 
 **Python 1.1.0** — the Python edition under `python/` is upgraded in parallel: streaming for any size, ZIP64, no target/ratio caps, and it shares the same front end with the Rust build (the version badge and engine name are filled dynamically from `/api/status`).
 
+**HarmonyOS 1.0.0** — `harmony/` is the native HarmonyOS edition: pure ArkTS + ArkUI, an engine structurally identical to the desktop builds, with full feature parity (any size / no caps / GZ+ZIP / extract & verify / history). Open it in DevEco Studio to build (see [harmony/README.en.md](harmony/README.en.md)).
+
 ![Screenshot](docs/screenshot.png)
 
 ## Contents
@@ -54,6 +56,7 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 | macOS 11+ (Python 1.1.0 lightweight launcher) | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS.zip) | Launcher script + source (67 KB), needs `python3` on the machine; output goes to `~/BloatCodec/output` |
 | Any platform (Rust source) | Repository source | `cargo build --release` (requires a stable Rust toolchain); binaries land in `target/release/` |
 | Any platform (Python source) | `python/` | `python python/app.py` or `python python/bloatcodec.py compress ...` (Python 3.9+, standard library only) |
+| HarmonyOS 12+ (native app) | [`harmony/`](harmony/) | Open `harmony/` in DevEco Studio and run on a device / emulator; pure ArkTS, zero dependencies |
 
 > **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon) and needs no Python; Python 1.1.0 ships both a native `.app` (PyInstaller, bundled Python) and a lightweight launcher (needs local `python3`). None of the macOS packages are notarized or signed by Apple; if Gatekeeper blocks the first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
 >
@@ -98,7 +101,7 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 - **Any file size**: upload, compression, verification and extraction are fully streamed; the source size is limited only by free disk space; ZIP64 kicks in automatically at ≥ 4 GiB
 - **Streaming engine**: writing, read-back verification and extraction are all streamed; memory use is independent of both source and target size
 - **Empty files are ∞**: a 0-byte source can "bloat" to any size and still extracts to 0 bytes
-- **Two editions**: Rust 2.1.0 (1.2 MB single file, zero runtime) and Python 1.1.0 (`python/`, standard library only) sharing the same front end
+- **Three editions**: Rust 2.1.0 (1.2 MB single file, zero runtime), Python 1.1.0 (`python/`, standard library only) and HarmonyOS 1.0.0 (`harmony/`, pure ArkTS) — interoperable formats
 - **Single-file distribution**: double-click on Windows; one `.app` on macOS
 
 ## How to use
@@ -296,6 +299,14 @@ Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 │   ├── run.bat                 # Quick start from source (Windows)
 │   ├── scripts/                # build_windows.bat / build_macos_bundle.py
 │   └── release/                # BloatCodec-Python-Windows-x64.exe / BloatCodec-Python-macOS.zip
+├── harmony/                    # HarmonyOS 1.0.0 native edition (pure ArkTS + ArkUI)
+│   ├── AppScope/               # App identity and resources
+│   ├── entry/src/main/ets/
+│   │   ├── engine/             # Pure TS engine: crypto / deflate / engine / fileio
+│   │   ├── model/store.ets     # Orchestration, file pickers
+│   │   └── pages/Index.ets     # ArkUI main UI
+│   ├── tools/verify-engine.ts  # Node.js cross-verification
+│   └── README.md / README.en.md
 ├── web/                        # Shared front end (Rust / Python, dynamic version badge and engine name)
 │   ├── index.html
 │   ├── style.css
@@ -411,8 +422,8 @@ Right-click `BloatCodec.app` → Open → Open again; or run `xattr -dr com.appl
 **Will it eat a lot of disk space?**
 The output is exactly the target size you set (plus a temporary copy of the source during upload, removed automatically once compression finishes). Check your free space before entering a huge target, and delete outputs via "Open output folder" in the UI when done.
 
-**What is the difference between Rust 2.1.0 and Python 1.1.0?**
-They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no target/ratio caps, and the same front end. The Rust build is a 1.2 MB native executable with zero runtime and is faster (1 B → 1 GiB in ~2.1 s vs ~4.7 s for Python). The Python edition lives in `python/`, uses only the standard library, is easy to read and modify, and packages into an 9.8 MB single-file exe.
+**What is the difference between Rust 2.1.0, Python 1.1.0 and HarmonyOS 1.0.0?**
+They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64 and no target/ratio caps. The Rust build is a 1.2 MB native executable with zero runtime and is faster (1 B → 1 GiB in ~2.1 s vs ~4.7 s for Python). The Python edition lives in `python/`, uses only the standard library, and packages into a 9.8 MB single-file exe. The HarmonyOS edition lives in `harmony/`, is pure ArkTS + ArkUI compiled to a `.hap` with DevEco Studio, and has a UI redesigned for phone / tablet (not the shared web front end); its core engine is structurally identical. All three extract the same data from the same input, though the produced bytes may differ.
 
 ## License
 

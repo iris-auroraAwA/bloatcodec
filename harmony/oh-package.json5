@@ -1,0 +1,9 @@
+{
+  "name": "bloatcodec",
+  "version": "1.0.0",
+  "description": "BloatCodec — the compression that makes files bigger (HarmonyOS edition)",
+  "main": "",
+  "author": "iris-auroraAwA",
+  "license": "MIT",
+  "dependencies": {}
+}

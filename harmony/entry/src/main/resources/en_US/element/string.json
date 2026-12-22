@@ -1,0 +1,8 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "BloatCodec entry module" },
+    { "name": "EntryAbility_desc", "value": "BloatCodec main ability" },
+    { "name": "EntryAbility_label", "value": "BloatCodec" },
+    { "name": "app_name", "value": "BloatCodec" }
+  ]
+}
