@@ -12,7 +12,7 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 
 **v2.1.0: files of any size + no target/ratio caps** — source size, target size and bloat ratio all have no fixed limit: upload, compression, verification and extraction are fully streamed and bounded only by free disk space; ZIP mode switches to ZIP64 automatically for sources ≥ 4 GiB.
 
-**Python 1.1.0** — the Python edition under `python/` is upgraded in parallel: streaming for any size, ZIP64, no target/ratio caps, and it shares the same front end with the Rust build (the version badge and engine name are filled dynamically from `/api/status`).
+**Python 1.1.1** — the Python edition under `python/` is upgraded in parallel: streaming for any size, ZIP64, no target/ratio caps, and it shares the same front end with the Rust build (the version badge and engine name are filled dynamically from `/api/status`).
 
 ![Screenshot](docs/screenshot.png)
 
@@ -46,18 +46,18 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 
 | Platform | File | How to use |
 |---|---|---|
-| Windows 10/11 x64 (GUI) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-Windows-x64.exe) | Double-click (no console window opens); the browser UI opens automatically. Click "退出应用" (Quit) in the top-right corner to exit |
-| Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
-| macOS 11+ (universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.0/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-latest`. Unzip and double-click; it is unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
-| Windows 10/11 x64 (Python 1.1.0 GUI) | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-Windows-x64.exe) | Python 1.1.0 single-file exe (PyInstaller, 9.8 MB); double-click to run, no local Python required; accepts `serve --no-browser` and other flags |
-| macOS 11+ (Python 1.1.0 native `.app`) | [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS-native.zip) | Native `.app` built with PyInstaller by GitHub Actions on `macos-latest`, bundled Python runtime included |
-| macOS 11+ (Python 1.1.0 lightweight launcher) | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.0/BloatCodec-Python-macOS.zip) | Launcher script + source (67 KB), needs `python3` on the machine; output goes to `~/BloatCodec/output` |
+| Windows 10/11 x64 (GUI) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.1/BloatCodec-Windows-x64.exe) | Double-click (no console window opens); the browser UI opens automatically. Click "退出应用" (Quit) in the top-right corner to exit |
+| Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.1/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
+| macOS 11+ (universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.1/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-latest`. Unzip and double-click; it is unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
+| Windows 10/11 x64 (Python 1.1.1 GUI) | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.1/BloatCodec-Python-Windows-x64.exe) | Python 1.1.1 single-file exe (PyInstaller, 9.8 MB); double-click to run, no local Python required; accepts `serve --no-browser` and other flags |
+| macOS 11+ (Python 1.1.1 native `.app`) | [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.1/BloatCodec-Python-macOS-native.zip) | Native `.app` built with PyInstaller by GitHub Actions on `macos-latest`, bundled Python runtime included |
+| macOS 11+ (Python 1.1.1 lightweight launcher) | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v1.1.1/BloatCodec-Python-macOS.zip) | Launcher script + source (67 KB), needs `python3` on the machine; output goes to `~/BloatCodec/output` |
 | Any platform (Rust source) | Repository source | `cargo build --release` (requires a stable Rust toolchain); binaries land in `target/release/` |
 | Any platform (Python source) | `python/` | `python python/app.py` or `python python/bloatcodec.py compress ...` (Python 3.9+, standard library only) |
 
-> **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon) and needs no Python; Python 1.1.0 ships both a native `.app` (PyInstaller, bundled Python) and a lightweight launcher (needs local `python3`). None of the macOS packages are notarized or signed by Apple; if Gatekeeper blocks the first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
+> **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon) and needs no Python; Python 1.1.1 ships both a native `.app` (PyInstaller, bundled Python) and a lightweight launcher (needs local `python3`). None of the macOS packages are notarized or signed by Apple; if Gatekeeper blocks the first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
 >
-> **v1.0.0 (old Python edition)**: still available from the [v1.0.0 Release](https://github.com/iris-auroraAwA/bloatcodec/releases/tag/v1.0.0); its source is under the `v1.0.0` git tag. Python 1.1.0 source lives in `python/` and is published on the [v1.1.0 Release](https://github.com/iris-auroraAwA/bloatcodec/releases/tag/v1.1.0).
+> **v1.0.0 (old Python edition)**: still available from the [v1.0.0 Release](https://github.com/iris-auroraAwA/bloatcodec/releases/tag/v1.0.0); its source is under the `v1.0.0` git tag. Python 1.1.1 source lives in `python/` and is published on the [v1.1.1 Release](https://github.com/iris-auroraAwA/bloatcodec/releases/tag/v1.1.1).
 
 ## What's new in 2.0
 
@@ -85,7 +85,11 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 - **No target/ratio caps**: the 512 MiB default target cap, the 8 GiB hard cap, the UI unlock panel and the `/api/config` endpoint are gone; target size and ratio accept any value, bounded only by free disk space (compression checks `2 × source + target + 256 MiB` up front). Size presets now span 1 MB–8 GB plus a dynamic "disk limit" button, and ratio presets go up to 1,000,000×.
 - **UI**: the "single file ≤ 512 MB" hint and all unlock UI are removed, replaced by "unlimited file size / no size or ratio cap"; the version badge is v2.1.0.
 - **Python 1.1.0**: the Python edition under `python/` is upgraded to 1.1.0 (streaming engine, ZIP64, no caps, shared front end); its single-file exe is about 9.8 MB, and `bloatcodec.py` / `app.py` mirror the Rust CLI and HTTP API.
-- **Shared front end**: the version badge and engine name (Rust / Python) are filled dynamically from `/api/status`, so the same `web/` directory serves both Rust 2.1.0 and Python 1.1.0.
+- **Shared front end**: the version badge and engine name (Rust / Python) are filled dynamically from `/api/status`, so the same `web/` directory serves both Rust 2.1.1 and Python 1.1.1.
+
+### What's new in 2.1.1 / Python 1.1.1 (UI refresh)
+
+A visual redesign of the shared front end — same features and API, calmer and cleaner: neutral off-white background, hairline 1px borders instead of shadows, monospace numerals, a single restrained accent color. Removed the dotted grid, glow gradients, `01/02/03` step badges, decorative pills and the dark high-drama result card. Simplified copy (no marketing taglines on the form), cleaner presets, and neutral loading text. Shared by both editions, so Rust 2.1.1 and Python 1.1.1 get the identical new UI.
 
 ## Features
 
@@ -98,7 +102,7 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 - **Any file size**: upload, compression, verification and extraction are fully streamed; the source size is limited only by free disk space; ZIP64 kicks in automatically at ≥ 4 GiB
 - **Streaming engine**: writing, read-back verification and extraction are all streamed; memory use is independent of both source and target size
 - **Empty files are ∞**: a 0-byte source can "bloat" to any size and still extracts to 0 bytes
-- **Two editions**: Rust 2.1.0 (1.2 MB single file, zero runtime) and Python 1.1.0 (`python/`, standard library only) sharing the same front end
+- **Two editions**: Rust 2.1.1 (1.2 MB single file, zero runtime) and Python 1.1.1 (`python/`, standard library only) sharing the same front end
 - **Single-file distribution**: double-click on Windows; one `.app` on macOS
 
 ## How to use
@@ -155,7 +159,7 @@ bloatcodec serve --no-browser    # do not open a browser automatically
 
 Equivalent commands with the Windows release builds: `BloatCodec-Windows-x64.exe serve --no-browser`, `bloatcodec-cli-windows-x64.exe compress ...`.
 
-Python 1.1.0 commands (inside `python/`):
+Python 1.1.1 commands (inside `python/`):
 
 ```bash
 python bloatcodec.py compress input.txt -o input.txt.gz --size 8M
@@ -256,10 +260,10 @@ Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 | 4.4 GB source → 8 MiB `.gz` (CLI) | ~11.7 s including read-back verification; `gzip -t` passes, `gzip -dc` restores 4,400,000,000 B |
 | 4.4 GB source → 8 MiB `.zip` (CLI, ZIP64) | ~11 s; `bsdtar` / `unzip -t` / Python `zipfile` all read 4,400,000,000 B; web API extraction restores 4.4 GB (~30 s, disk-write bound) |
 | Full UI flow with a 600 MiB file (headless Chrome) | Select 600 MiB → compress to 8 MiB → extract back to 600 MiB in the UI; no JS errors, no horizontal overflow at 390 px |
-| Python 1.1.0: 1 B → 1 GiB `.gz` (web API) | 1,073,741,824×, ~4.7 s (including read-back verification) |
-| Python 1.1.0: 600 MiB → 8 MiB (web API streaming upload) | gz compress+verify 3.7 s, zip 4.0 s; gzip / unzip / bsdtar agree |
-| Python 1.1.0: 4.4 GB → 8 MiB (CLI) | gz ~52 s, ZIP64 zip ~35 s (including verification); `gzip -t` / `bsdtar` / `unzip -t` / Python `zipfile` all read 4,400,000,000 B |
-| Full UI flow (headless Chrome, Python 1.1.0) | Badge v1.1.0, Python engine pill, 1 GB preset, 1,000,000×, extract & verify, disk-limit preset — all pass, no JS errors |
+| Python 1.1.1: 1 B → 1 GiB `.gz` (web API) | 1,073,741,824×, ~4.7 s (including read-back verification) |
+| Python 1.1.1: 600 MiB → 8 MiB (web API streaming upload) | gz compress+verify 3.7 s, zip 4.0 s; gzip / unzip / bsdtar agree |
+| Python 1.1.1: 4.4 GB → 8 MiB (CLI) | gz ~52 s, ZIP64 zip ~35 s (including verification); `gzip -t` / `bsdtar` / `unzip -t` / Python `zipfile` all read 4,400,000,000 B |
+| Full UI flow (headless Chrome, Python 1.1.1) | Badge v1.1.1, Python engine pill, 1 GB preset, 1,000,000×, extract & verify, disk-limit preset — all pass, no JS errors |
 | Binary size | Rust `BloatCodec-Windows-x64.exe` **1.2 MB**; Python `BloatCodec-Python-Windows-x64.exe` **9.8 MB** (bundled Python runtime) |
 
 ## Compatibility
@@ -280,7 +284,7 @@ Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 
 ```
 .
-├── Cargo.toml / Cargo.lock     # Rust package (version 2.1.0) and locked dependencies
+├── Cargo.toml / Cargo.lock     # Rust package (version 2.1.1) and locked dependencies
 ├── build.rs                    # Embeds icon and version resources on Windows
 ├── src/
 │   ├── lib.rs                  # Shared constants, human/parse_size helpers
@@ -290,7 +294,7 @@ Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 │   └── bin/
 │       ├── bloatcodec.rs       # Console build (CLI + server)
 │       └── bloatcodec-gui.rs   # Windows GUI-subsystem build (no console on double-click)
-├── python/                     # Python 1.1.0 edition (feature parity with Rust)
+├── python/                     # Python 1.1.1 edition (feature parity with Rust)
 │   ├── bloatcodec.py           # BC-1 engine + CLI (streaming gz/zip, ZIP64)
 │   ├── app.py                  # Local web server (streaming uploads, dynamic disk limits)
 │   ├── run.bat                 # Quick start from source (Windows)
@@ -357,7 +361,7 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 
 > **Windows GNU toolchain note**: if you use `x86_64-pc-windows-gnu` without MinGW installed, compiling `chrono` (raw-dylib) needs `dlltool.exe` on `PATH` (e.g. from w64devkit or MSYS2). The default MSVC toolchain (Visual Studio Build Tools) needs no extra setup, and GitHub Actions `windows-latest` uses MSVC.
 
-### Python 1.1.0 edition
+### Python 1.1.1 edition
 
 Requires only Python 3.9+ (standard library at runtime; PyInstaller is needed only for packaging):
 
@@ -411,7 +415,7 @@ Right-click `BloatCodec.app` → Open → Open again; or run `xattr -dr com.appl
 **Will it eat a lot of disk space?**
 The output is exactly the target size you set (plus a temporary copy of the source during upload, removed automatically once compression finishes). Check your free space before entering a huge target, and delete outputs via "Open output folder" in the UI when done.
 
-**What is the difference between Rust 2.1.0 and Python 1.1.0?**
+**What is the difference between Rust 2.1.1 and Python 1.1.1?**
 They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no target/ratio caps, and the same front end. The Rust build is a 1.2 MB native executable with zero runtime and is faster (1 B → 1 GiB in ~2.1 s vs ~4.7 s for Python). The Python edition lives in `python/`, uses only the standard library, is easy to read and modify, and packages into an 9.8 MB single-file exe.
 
 ## License
@@ -420,4 +424,4 @@ They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no
 
 ---
 
-<sub>BloatCodec BC-1 · Rust v2.1.0 / Python v1.1.0 · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>
+<sub>BloatCodec BC-1 · Rust v2.1.1 / Python v1.1.1 · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>

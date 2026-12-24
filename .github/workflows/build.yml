@@ -118,12 +118,15 @@ jobs:
             --osx-bundle-identifier com.bloatcodec.app \
             --icon ../assets/icon.icns --add-data "../web:web" app.py
           python - <<'PY'
-          import plistlib
+          import plistlib, sys
+          sys.path.insert(0, ".")
+          import bloatcodec
+          ver = bloatcodec.APP_VERSION
           path = "dist/BloatCodec.app/Contents/Info.plist"
           with open(path, "rb") as fh:
               plist = plistlib.load(fh)
-          plist["CFBundleShortVersionString"] = "1.1.0"
-          plist["CFBundleVersion"] = "1.1.0"
+          plist["CFBundleShortVersionString"] = ver
+          plist["CFBundleVersion"] = ver
           plist["CFBundleIdentifier"] = "com.bloatcodec.app"
           with open(path, "wb") as fh:
               plistlib.dump(plist, fh)

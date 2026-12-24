@@ -1,5 +1,5 @@
 @echo off
-rem 构建 Python 版 1.1.0 的 Windows 单文件 exe（需要 Python 3.9+ 与 PyInstaller）
+rem 构建 Python 版 1.1.1 的 Windows 单文件 exe（需要 Python 3.9+ 与 PyInstaller）
 cd /d "%~dp0\.."
 python -m pip install --quiet pyinstaller
 python -m PyInstaller --noconfirm --clean --onefile --name BloatCodec --icon ..\assets\icon.ico --add-data "..\web;web" app.py

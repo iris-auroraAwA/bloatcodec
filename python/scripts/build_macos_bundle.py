@@ -23,7 +23,7 @@ BUILD = os.path.join(PY_DIR, "build", "mac")
 APP = os.path.join(BUILD, "BloatCodec.app")
 RELEASE = os.path.join(PY_DIR, "release")
 ZIP_PATH = os.path.join(RELEASE, "BloatCodec-Python-macOS.zip")
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 LAUNCHER = """#!/bin/bash
 # BloatCodec macOS 启动器（Python 版）：调用 python3 启动本地服务并自动打开浏览器
@@ -52,7 +52,7 @@ INFO_PLIST = f"""<?xml version="1.0" encoding="UTF-8"?>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-  <key>NSHumanReadableCopyright</key><string>MIT License · BloatCodec BC-1 (Python 1.1.0)</string>
+  <key>NSHumanReadableCopyright</key><string>MIT License · BloatCodec BC-1 (Python 1.1.1)</string>
 </dict>
 </plist>
 """

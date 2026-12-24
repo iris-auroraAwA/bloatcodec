@@ -251,10 +251,9 @@
   // ---------- 压缩（膨胀） ----------
 
   const LOADING_LINES = [
-    "正在给字节充气…",
-    "正在把 1 写成 65535…",
-    "正在申请 FEXTRA 扩展区…",
-    "正在拼接空成员…",
+    "正在压缩…",
+    "正在写入数据成员…",
+    "正在追加空成员…",
     "正在核对 CRC32…",
   ];
 
@@ -327,19 +326,19 @@
       : `前缀区 ${fmtBytes(job.padBytes)}`;
     const hashShort = `${job.sha256.slice(0, 16)}…`;
     const infinite = !!job.infinite;
-    const badge = job.verified
-      ? `<div class="verified-badge">${ICON.check}<span>标准解码校验通过<em>SHA-256 一致</em></span></div>`
-      : `<div class="verified-badge failed">${ICON.cross}<span>校验未通过<em>请检查输出文件</em></span></div>`;
+    const verify = job.verified
+      ? `<div class="verify ok">${ICON.check}<span>标准解码校验通过</span></div>`
+      : `<div class="verify bad">${ICON.cross}<span>校验未通过</span></div>`;
     const ratioNote = infinite ? ' <span class="r-note">源文件为空，倍率无上限</span>' : "";
 
     card.innerHTML = `
-      <div class="result-top">
-        <div class="ratio-block">
+      <div class="result-head">
+        <div class="result-main">
           <div class="ratio-label">膨胀倍率</div>
           <div class="ratio-num"><span id="ratio-count">0</span><small>×</small></div>
           <div class="ratio-sub">${fmtBytes(job.sourceSize)} <span class="r-arrow">→</span> ${fmtBytes(job.outputSize)}${ratioNote}</div>
         </div>
-        ${badge}
+        ${verify}
       </div>
       <div class="bars">
         <div class="bar-row">
@@ -348,7 +347,7 @@
           <span class="bar-val">${fmtBytes(job.sourceSize)}</span>
         </div>
         <div class="bar-row">
-          <span class="bar-name">压缩后</span>
+          <span class="bar-name">输出</span>
           <div class="bar-track"><div class="bar-fill out" data-w="${outW}"></div></div>
           <span class="bar-val">${fmtBytes(job.outputSize)}</span>
         </div>
@@ -360,8 +359,8 @@
         <div class="stat"><span>源文件 SHA-256</span><strong class="mono" title="${esc(job.sha256)}">${esc(hashShort)}</strong></div>
       </div>
       <div class="result-actions">
-        <a class="btn primary" href="${job.downloadUrl}">${ICON.download}<span>下载压缩包</span></a>
-        <button class="btn ghost-dark" type="button" data-reveal="${job.id}">${ICON.folder}<span>在文件夹中显示</span></button>
+        <a class="btn primary sm" href="${job.downloadUrl}">${ICON.download}<span>下载压缩包</span></a>
+        <button class="btn ghost sm" type="button" data-reveal="${job.id}">${ICON.folder}<span>在文件夹中显示</span></button>
       </div>
       <p class="saved-path" title="${esc(job.savedPath)}">已保存至 ${esc(job.savedRel)}</p>`;
 
