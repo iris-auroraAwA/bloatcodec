@@ -1,4 +1,4 @@
-//! 命令行入口：serve（默认，启动本地 Web 应用）/ compress / decompress / demo。
+//! 命令行入口：serve（默认，打开原生桌面窗口）/ compress / decompress / demo。
 
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
@@ -12,11 +12,11 @@ const HELP: &str = "\
 BloatCodec —— 越压越大的“压缩”算法（输出仍是标准 gz/zip，可被普通软件解压）
 
 用法：
-  bloatcodec                              启动桌面应用（默认打开独立应用窗口）
-  bloatcodec serve [选项]                 启动本地 Web 服务
+  bloatcodec                              启动桌面应用（默认打开原生窗口，不启动浏览器）
+  bloatcodec serve [选项]                 启动桌面应用 / 本地服务
       --port <端口>                       起始端口（默认 8765，被占用自动顺延）
-      --no-browser                        只启动本地服务，不自动打开窗口/浏览器
-      --browser                           使用默认浏览器标签页打开（默认是独立应用窗口）
+      --browser                           显式改用默认浏览器标签页打开
+      --no-browser                        只启动本地服务，不打开窗口/浏览器
   bloatcodec compress <源文件> [选项]     把文件“压缩”得更大
       -o, --output <文件>                 输出文件（默认 源文件 + .gz/.zip）
       -f, --format <gz|zip>               输出格式（默认 gz）

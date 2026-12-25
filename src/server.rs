@@ -37,6 +37,8 @@ pub struct AppState {
     pub out_dir: PathBuf,
     jobs: Mutex<Vec<Value>>,
     counter: AtomicU64,
+    /// 是否由应用自己的原生窗口（内嵌 WebView2 / WKWebView）显示界面。
+    native_window: bool,
 }
 
 impl AppState {
@@ -115,6 +117,27 @@ fn home_dir() -> PathBuf {
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."))
     }
+}
+
+fn downloads_dir() -> PathBuf {
+    if let Ok(env_dl) = std::env::var("BLOATCODEC_DOWNLOADS") {
+        let trimmed = env_dl.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    home_dir().join("Downloads")
+}
+
+fn unique_dest_path(dir: &Path, name: &str) -> PathBuf {
+    let (stem, ext) = split_ext(name);
+    let mut candidate = dir.join(name);
+    let mut i = 2;
+    while candidate.exists() {
+        candidate = dir.join(format!("{} ({}){}", stem, i, ext));
+        i += 1;
+    }
+    candidate
 }
 
 /// 数据目录：`BLOATCODEC_DATA` 环境变量 > macOS .app 包内用 ~/BloatCodec > 可执行文件所在目录。
@@ -502,6 +525,7 @@ fn route(
                     "version": APP_VERSION,
                     "algorithm": ALGO_VERSION,
                     "engine": "rust",
+                    "nativeWindow": state.native_window,
                     "outDir": state.out_dir.to_string_lossy(),
                     "maxUpload": limit,
                     "maxSource": limit / 2,
@@ -538,6 +562,7 @@ fn route(
                 handle_decompress(reader, writer, state, &query, content_length, expect_continue)
             }
             "/api/reveal" => handle_reveal(reader, writer, state, content_length, expect_continue),
+            "/api/save" => handle_save(reader, writer, state, content_length, expect_continue),
             "/api/clear" => {
                 state.jobs.lock().unwrap_or_else(|e| e.into_inner()).clear();
                 respond_json(writer, 200, &json!({"ok": true}))?;
@@ -546,7 +571,6 @@ fn route(
             "/api/shutdown" => {
                 respond_json(writer, 200, &json!({"ok": true}))?;
                 let _ = writer.flush();
-                crate::app_window::close_app_window();
                 thread::spawn(|| {
                     thread::sleep(Duration::from_millis(250));
                     std::process::exit(0);
@@ -985,12 +1009,51 @@ fn handle_reveal(
     Ok(())
 }
 
+fn handle_save(
+    reader: &mut BufReader<TcpStream>,
+    writer: &mut TcpStream,
+    state: &Arc<AppState>,
+    content_length: Option<u64>,
+    expect_continue: bool,
+) -> Result<(), ConnError> {
+    let raw = read_body(reader, writer, content_length, expect_continue, 1024 * 1024)?;
+    let payload: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
+    let job_id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+    let Some(job) = state.find_job(job_id) else {
+        return api(404, "记录不存在或已过期");
+    };
+    let saved = PathBuf::from(job.get("savedPath").and_then(|v| v.as_str()).unwrap_or(""));
+    if !saved.is_file() {
+        return api(404, "输出文件不存在或已被移动");
+    }
+    let name = job
+        .get("outputName")
+        .and_then(|v| v.as_str())
+        .unwrap_or("download");
+    let dir = downloads_dir();
+    fs::create_dir_all(&dir)
+        .map_err(|e| ConnError::Api(500, format!("无法创建下载文件夹：{}", e)))?;
+    let dest = unique_dest_path(&dir, name);
+    fs::copy(&saved, &dest).map_err(|e| ConnError::Api(500, format!("保存失败：{}", e)))?;
+    let dest_name = dest
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| name.to_string());
+    respond_json(
+        writer,
+        200,
+        &json!({"ok": true, "path": dest.to_string_lossy(), "name": dest_name}),
+    )?;
+    Ok(())
+}
+
 // --------------------------------------------------------------------------
 // 启动
 // --------------------------------------------------------------------------
 
 pub fn serve(opts: ServeOptions) -> i32 {
-    let out_dir = data_dir().join("output");
+    let data_root = data_dir();
+    let out_dir = data_root.join("output");
     if let Err(e) = fs::create_dir_all(&out_dir) {
         outln!("无法创建输出目录 {}：{}", out_dir.display(), e);
         return 1;
@@ -1012,44 +1075,70 @@ pub fn serve(opts: ServeOptions) -> i32 {
         return 1;
     };
 
+    let native_window = !opts.no_browser && opts.app_window;
     let state = Arc::new(AppState {
         out_dir: out_dir.clone(),
         jobs: Mutex::new(Vec::new()),
         counter: AtomicU64::new(0),
+        native_window,
     });
 
     let url = format!("http://127.0.0.1:{}/", port);
     outln!("BloatCodec {}（Rust · {}）已启动：{}", APP_VERSION, ALGO_VERSION, url);
     outln!("输出目录：{}", out_dir.display());
     outln!("体积 / 倍率 / 源文件大小均不设上限，只受磁盘剩余空间限制（预留 {}）", human(DISK_RESERVE));
-    outln!("按 Ctrl+C 停止服务");
-
-    if !opts.no_browser {
-        let url_clone = url.clone();
-        let app_window = opts.app_window;
-        thread::spawn(move || {
-            thread::sleep(Duration::from_millis(250));
-            if app_window {
-                if crate::app_window::open_app_window(&url_clone) {
-                    outln!("已打开独立应用窗口；关闭窗口即退出本地服务");
-                    return;
-                }
-                outln!("未找到 Edge / Chrome，回退到默认浏览器打开");
-            }
-            open_browser(&url_clone);
-        });
+    if native_window {
+        outln!("原生窗口模式：由 BloatCodec 进程内嵌 WebView 显示，不启动浏览器；关闭窗口即退出");
+    } else if opts.no_browser {
+        outln!("仅本地服务模式（--no-browser）；按 Ctrl+C 停止服务");
+    } else {
+        outln!("浏览器模式（--browser）；按 Ctrl+C 停止服务");
     }
 
-    for stream in listener.incoming() {
-        match stream {
-            Ok(s) => {
-                let st = Arc::clone(&state);
-                thread::spawn(move || {
-                    let _ = handle_conn(s, st);
-                });
+    // HTTP 服务放到后台线程，主线程留给原生窗口事件循环（Windows / macOS 的 GUI 要求主线程）。
+    let accept_state = Arc::clone(&state);
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            match stream {
+                Ok(s) => {
+                    let st = Arc::clone(&accept_state);
+                    thread::spawn(move || {
+                        let _ = handle_conn(s, st);
+                    });
+                }
+                Err(_) => continue,
             }
-            Err(_) => continue,
+        }
+    });
+
+    if opts.no_browser {
+        loop {
+            thread::sleep(Duration::from_secs(3600));
         }
     }
-    0
+
+    if native_window {
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        {
+            return crate::app_window::run_native_window(&url, &data_root);
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+        {
+            outln!("当前平台暂不支持原生窗口，使用默认浏览器打开（--browser 模式）");
+            open_browser(&url);
+            loop {
+                thread::sleep(Duration::from_secs(3600));
+            }
+        }
+    }
+
+    // --browser：显式要求用默认浏览器标签页打开
+    let url_clone = url.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(250));
+        open_browser(&url_clone);
+    });
+    loop {
+        thread::sleep(Duration::from_secs(3600));
+    }
 }

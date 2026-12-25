@@ -83,14 +83,17 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pyinstaller
+      - name: Install PyInstaller and pywebview
+        run: python -m pip install --upgrade pyinstaller pywebview
 
-      - name: Build Python exe
+      - name: Build Python exe (native window)
         working-directory: python
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name BloatCodec `
-            --icon ../assets/icon.ico --add-data "../web;web" app.py
+            --icon ../assets/icon.ico --add-data "../web;web" `
+            --collect-all webview --collect-all pythonnet --collect-all clr_loader `
+            --hidden-import webview.platforms.edgechromium --hidden-import webview.platforms.winforms `
+            app.py
           Copy-Item dist/BloatCodec.exe dist/BloatCodec-Python-Windows-x64.exe
 
       - uses: actions/upload-artifact@v4
@@ -108,15 +111,17 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pyinstaller
+      - name: Install PyInstaller and pywebview
+        run: python -m pip install --upgrade pyinstaller pywebview
 
-      - name: Build Python .app (PyInstaller)
+      - name: Build Python .app (PyInstaller + pywebview native window)
         working-directory: python
         run: |
           python -m PyInstaller --noconfirm --clean --windowed --name BloatCodec \
             --osx-bundle-identifier com.bloatcodec.app \
-            --icon ../assets/icon.icns --add-data "../web:web" app.py
+            --icon ../assets/icon.icns --add-data "../web:web" \
+            --collect-all webview --hidden-import webview.platforms.cocoa \
+            app.py
           python - <<'PY'
           import plistlib, sys
           sys.path.insert(0, ".")
@@ -128,20 +133,15 @@ jobs:
           plist["CFBundleShortVersionString"] = ver
           plist["CFBundleVersion"] = ver
           plist["CFBundleIdentifier"] = "com.bloatcodec.app"
-          plist["LSUIElement"] = True
+          plist["LSUIElement"] = False
           with open(path, "wb") as fh:
               plistlib.dump(plist, fh)
           PY
           codesign --force --deep --sign - dist/BloatCodec.app
           ditto -c -k --keepParent "dist/BloatCodec.app" "dist/BloatCodec-Python-macOS-native.zip"
 
-      - name: Build lightweight launcher zip
-        run: python python/scripts/build_macos_bundle.py
-
       - uses: actions/upload-artifact@v4
         with:
           name: BloatCodec-Python-macOS
-          path: |
-            python/dist/BloatCodec-Python-macOS-native.zip
-            python/release/BloatCodec-Python-macOS.zip
+          path: python/dist/BloatCodec-Python-macOS-native.zip
           if-no-files-found: error

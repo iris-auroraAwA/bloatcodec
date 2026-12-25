@@ -1,17 +1,16 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
-BloatCodec 桌面应用（Python 版 2.1.2）
+BloatCodec 桌面应用（Python 版 2.1.3）
 =====================================
-零第三方运行时依赖（引擎只用 Python 标准库）：启动一个只监听 127.0.0.1 的小服务，
+引擎只用 Python 标准库；界面由原生桌面窗口承载：Windows 使用内嵌 WebView2，
+macOS 使用 WKWebView（pywebview），窗口属于 BloatCodec 进程自己，不启动浏览器。
 前端页面在 web/ 目录下（与 Rust 版共享同一份前端），压缩 / 解压复用 bloatcodec.py。
 
-2.1.2：默认用 Edge / Chrome 的 --app 模式打开独立桌面窗口（无地址栏、独立任务栏窗口），
-关闭窗口即停止本地服务；--browser 可改用传统浏览器标签页，--no-browser 只启动服务。
-Python 版版本号与 Rust 版统一为 2.1.2。
+2.1.3：改为真正的原生应用窗口（不再调用 Edge/Chrome/Safari）；关闭窗口即停止本地服务。
+--browser 可显式改用默认浏览器标签页，--no-browser 只启动本地服务。
+Python 版版本号与 Rust 版统一为 2.1.3。
 
-    python app.py            # 启动独立应用窗口
-    python app.py --browser  # 在默认浏览器标签页中打开
+    python app.py            # 启动原生桌面窗口（需要 pywebview）
+    python app.py --browser  # 显式在默认浏览器标签页中打开
     python app.py --no-browser --port 8765
 """
 
@@ -25,7 +24,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import urllib.parse
@@ -85,6 +83,7 @@ _BAD_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _jobs: list[dict] = []
 _jobs_lock = threading.Lock()
 _counter = 0
+NATIVE_WINDOW = False
 
 
 class ApiError(Exception):
@@ -122,6 +121,23 @@ def _unique_path(name: str) -> str:
     i = 2
     while os.path.exists(candidate):
         candidate = os.path.join(OUT_DIR, f"{base} ({i}){ext}")
+        i += 1
+    return candidate
+
+
+def _downloads_dir() -> str:
+    env_dl = os.environ.get("BLOATCODEC_DOWNLOADS", "").strip()
+    if env_dl:
+        return os.path.abspath(os.path.expanduser(env_dl))
+    return os.path.join(os.path.expanduser("~"), "Downloads")
+
+
+def _unique_dest(directory: str, name: str) -> str:
+    base, ext = os.path.splitext(name)
+    candidate = os.path.join(directory, name)
+    i = 2
+    while os.path.exists(candidate):
+        candidate = os.path.join(directory, f"{base} ({i}){ext}")
         i += 1
     return candidate
 
@@ -297,6 +313,7 @@ class Handler(BaseHTTPRequestHandler):
                 "version": engine.APP_VERSION,
                 "algorithm": engine.ALGO_VERSION,
                 "engine": "python",
+                "nativeWindow": NATIVE_WINDOW,
                 "outDir": OUT_DIR,
                 "maxUpload": limit,
                 "maxSource": limit // 2,
@@ -353,6 +370,8 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_decompress(q1)
         elif path == "/api/reveal":
             self._handle_reveal()
+        elif path == "/api/save":
+            self._handle_save()
         elif path == "/api/clear":
             with _jobs_lock:
                 _jobs.clear()
@@ -360,8 +379,11 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/shutdown":
             self._send_json(200, {"ok": True})
             def _shutdown():
-                _close_app_window()
+                _close_native_window()
                 self.server.shutdown()
+                force = threading.Timer(1.5, lambda: os._exit(0))
+                force.daemon = True
+                force.start()
             timer = threading.Timer(0.25, _shutdown)
             timer.daemon = True
             timer.start()
@@ -570,6 +592,29 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True, "path": target_path})
 
 
+    def _handle_save(self) -> None:
+        raw = self._read_body(1024 * 1024)
+        try:
+            payload = json.loads(raw or b"{}")
+        except Exception:
+            payload = {}
+        job_id = payload.get("id") or ""
+        job = _find_job(job_id) if job_id else None
+        if not job:
+            raise ApiError(404, "记录不存在或已过期")
+        saved = job.get("savedPath") or ""
+        if not os.path.isfile(saved):
+            raise ApiError(404, "输出文件不存在或已被移动")
+        dest_dir = _downloads_dir()
+        try:
+            os.makedirs(dest_dir, exist_ok=True)
+            dest = _unique_dest(dest_dir, job.get("outputName") or "download")
+            shutil.copy2(saved, dest)
+        except OSError as exc:
+            raise ApiError(500, f"保存失败：{exc}")
+        self._send_json(200, {"ok": True, "path": dest, "name": os.path.basename(dest)})
+
+
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     block_on_close = False
@@ -578,104 +623,63 @@ class Server(ThreadingHTTPServer):
 
 
 # --------------------------------------------------------------------------
-# 独立应用窗口（Edge / Chrome --app 模式）
+# 原生桌面窗口（pywebview：Windows 内嵌 WebView2 / macOS WKWebView）
 # --------------------------------------------------------------------------
 
-_window_lock = threading.Lock()
-_window_proc: subprocess.Popen | None = None
+_native_lock = threading.Lock()
+_native_window = None
+_native_mode = False
 
 
-def _app_browser_candidates() -> list[str]:
-    candidates: list[str] = []
-    if os.name == "nt":
-        for key in ("ProgramFiles(x86)", "ProgramFiles"):
-            base = os.environ.get(key)
-            if base:
-                candidates.append(os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"))
-        for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-            base = os.environ.get(key)
-            if base:
-                candidates.append(os.path.join(base, "Google", "Chrome", "Application", "chrome.exe"))
-        for name in ("msedge", "chrome"):
-            found = shutil.which(name)
-            if found:
-                candidates.append(found)
-    elif sys.platform == "darwin":
-        roots = ["/Applications"]
-        home = os.path.expanduser("~")
-        roots.append(os.path.join(home, "Applications"))
-        rels = [
-            "Google Chrome.app/Contents/MacOS/Google Chrome",
-            "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-            "Chromium.app/Contents/MacOS/Chromium",
-        ]
-        for root in roots:
-            for rel in rels:
-                candidates.append(os.path.join(root, rel))
-    else:
-        for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge"):
-            found = shutil.which(name)
-            if found:
-                candidates.append(found)
-    seen: set[str] = set()
-    result: list[str] = []
-    for p in candidates:
-        if p not in seen and os.path.isfile(p):
-            seen.add(p)
-            result.append(p)
-    return result
-
-
-def _cleanup_profile(path: str) -> None:
-    for _ in range(20):
-        shutil.rmtree(path, ignore_errors=True)
-        if not os.path.exists(path):
-            return
-        time.sleep(0.3)
-
-
-def _close_app_window() -> None:
-    with _window_lock:
-        proc = _window_proc
-    if proc is not None and proc.poll() is None:
+def _close_native_window() -> None:
+    """由“退出”接口调用：销毁原生窗口，让 webview.start() 返回。"""
+    win = _native_window
+    if win is not None:
         try:
-            proc.kill()
-        except OSError:
+            win.destroy()
+        except Exception:
             pass
 
 
-def _open_app_window(url: str, httpd: Server) -> bool:
-    """打开独立应用窗口并监视其生命周期；成功返回 True，找不到可用浏览器返回 False。"""
-    global _window_proc
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
-    for exe in _app_browser_candidates():
-        profile = tempfile.mkdtemp(prefix="bloatcodec-window-")
-        args = [
-            exe,
-            f"--app={url}",
-            f"--user-data-dir={profile}",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--disable-session-crashed-bubble",
-            "--window-size=1180,860",
-        ]
-        try:
-            proc = subprocess.Popen(args, creationflags=creationflags)
-        except OSError:
-            shutil.rmtree(profile, ignore_errors=True)
-            continue
-        with _window_lock:
-            _window_proc = proc
+def _run_native_window(url: str) -> int:
+    """在主线程运行原生应用窗口，直到用户关闭窗口。不启动任何浏览器。"""
+    global _native_window
+    try:
+        import webview  # pywebview
+    except Exception as exc:  # pragma: no cover
+        print(f"无法加载原生窗口组件 pywebview：{exc}")
+        print("请先安装：pip install pywebview；或显式使用 --browser 在浏览器中打开。")
+        return 1
 
-        def _watch(p=proc, prof=profile):
-            p.wait()
-            time.sleep(0.3)
-            _cleanup_profile(prof)
-            httpd.shutdown()
-
-        threading.Thread(target=_watch, daemon=True).start()
-        return True
-    return False
+    icon = None
+    ico = os.path.join(WEB_DIR, "favicon.ico")
+    if os.name == "nt" and os.path.isfile(ico):
+        icon = ico
+    win = webview.create_window(
+        "BloatCodec",
+        url,
+        width=1180,
+        height=860,
+        min_size=(900, 620),
+        background_color="#f4f4f1",
+        text_select=True,
+        confirm_close=False,
+    )
+    with _native_lock:
+        _native_window = win
+    gui = "edgechromium" if os.name == "nt" else ("cocoa" if sys.platform == "darwin" else None)
+    storage = os.path.join(DATA_DIR, "webview")
+    try:
+        os.makedirs(storage, exist_ok=True)
+    except OSError:
+        storage = None
+    try:
+        # private_mode=False + storage_path：WebView2 数据放在应用数据目录，不污染系统
+        webview.start(gui=gui, private_mode=False, storage_path=storage, icon=icon)
+    finally:
+        with _native_lock:
+            _native_window = None
+    return 0
 
 
 # --------------------------------------------------------------------------
@@ -683,6 +687,7 @@ def _open_app_window(url: str, httpd: Server) -> bool:
 # --------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
+    global NATIVE_WINDOW
     if sys.stdout is None:
         sys.stdout = open(os.devnull, "w", encoding="utf-8")
     if sys.stderr is None:
@@ -697,9 +702,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version",
                         version=f"BloatCodec {engine.APP_VERSION}（{engine.ALGO_VERSION} · Python）")
     parser.add_argument("--port", type=int, default=8765, help="起始端口（被占用时自动顺延）")
-    parser.add_argument("--no-browser", action="store_true", help="只启动本地服务，不自动打开窗口/浏览器")
+    parser.add_argument("--no-browser", action="store_true", help="只启动本地服务，不打开窗口/浏览器")
     parser.add_argument("--browser", action="store_true",
-                        help="在默认浏览器标签页中打开（默认使用独立应用窗口）")
+                        help="显式使用默认浏览器标签页打开（默认是原生桌面窗口）")
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv and raw_argv[0] in ("serve", "gui", "web", "app"):
         raw_argv = raw_argv[1:]
@@ -719,29 +724,57 @@ def main(argv: list[str] | None = None) -> int:
         print("启动失败：找不到可用端口")
         return 1
 
+    native_mode = not args.no_browser and not args.browser
+    NATIVE_WINDOW = native_mode
     url = f"http://127.0.0.1:{port}/"
     print(f"BloatCodec {engine.APP_VERSION}（{engine.ALGO_VERSION} · Python）已启动：{url}")
     print(f"输出目录：{OUT_DIR}")
     print(f"前端目录：{WEB_DIR}")
     print(f"体积 / 倍率 / 源文件大小均不设上限，只受磁盘剩余空间限制（预留 {engine.human(DISK_RESERVE)}）")
-    print("按 Ctrl+C 停止服务")
-    if not args.no_browser:
-        def _launch():
-            if not args.browser and _open_app_window(url, httpd):
-                print("已打开独立应用窗口；关闭窗口即退出本地服务")
-            else:
-                if not args.browser:
-                    print("未找到 Edge / Chrome，回退到默认浏览器打开")
-                webbrowser.open(url)
-        threading.Timer(0.25, _launch).start()
-    try:
+    if native_mode:
+        print("原生窗口模式：由 BloatCodec 进程内嵌 WebView 显示，不启动浏览器；关闭窗口即退出")
+    elif args.no_browser:
+        print("仅本地服务模式（--no-browser）；按 Ctrl+C 停止服务")
+    else:
+        print("浏览器模式（--browser）；按 Ctrl+C 停止服务")
+
+    def _serve() -> None:
         httpd.serve_forever(poll_interval=0.25)
+
+    if args.no_browser:
+        try:
+            _serve()
+        except KeyboardInterrupt:
+            print("\n已停止")
+        finally:
+            httpd.server_close()
+        return 0
+
+    threading.Thread(target=_serve, daemon=True).start()
+
+    if args.browser:
+        threading.Timer(0.25, lambda: webbrowser.open(url)).start()
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            print("\n已停止")
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+        return 0
+
+    # 原生桌面窗口：主线程交给 pywebview 事件循环
+    rc = 1
+    try:
+        rc = _run_native_window(url)
     except KeyboardInterrupt:
-        print("\n已停止")
+        rc = 0
     finally:
-        _close_app_window()
+        _close_native_window()
+        httpd.shutdown()
         httpd.server_close()
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

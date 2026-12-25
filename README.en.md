@@ -12,7 +12,7 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 
 **v2.1.0: files of any size + no target/ratio caps** — source size, target size and bloat ratio all have no fixed limit: upload, compression, verification and extraction are fully streamed and bounded only by free disk space; ZIP mode switches to ZIP64 automatically for sources ≥ 4 GiB.
 
-**v2.1.2: standalone app window (Rust and Python unified on 2.1.2)** — double-clicking now opens a dedicated desktop app window (no address bar or tabs, its own taskbar entry and title). Closing the window stops the local server automatically. The Python edition is versioned `2.1.2` in lockstep and is packaged without a console window.
+**v2.1.3: native desktop window (Rust and Python unified on 2.1.3)** — double-clicking opens a native window owned by BloatCodec's own `.exe` / `.app` (embedded WebView2 on Windows, WKWebView on macOS). **No Edge / Chrome / Safari browser process is launched.** Closing the window stops the local server and exits the process.
 
 ![Screenshot](docs/screenshot.png)
 
@@ -38,27 +38,28 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 
 BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a file **bigger** when "compressing" it, while guaranteeing that the result is a **100% spec-compliant standard archive**. `gzip`, 7-Zip, WinRAR, Bandizip, Windows Explorer and the Python standard library can all extract it normally, and the restored output is **byte-for-byte identical** to the source.
 
-- Desktop app: a single Windows `.exe` and a macOS `BloatCodec.app` (both open a standalone app window on double-click; closing it quits the app)
-- Native Rust implementation: one executable embeds the engine, HTTP server and front-end assets; no Python / Node / runtime required
+- Desktop app: a single Windows `.exe` and a macOS `BloatCodec.app` — the window is created by the app's own process (embedded WebView2 / WKWebView), no browser is launched, and closing the window quits the app
+- Native Rust implementation: one executable embeds the engine, HTTP server, front-end assets and native window (tao + wry); no Python / Node / runtime required
 - Ships with a `bloatcodec` CLI for scripting
 
 ## Download & quick start
 
 | Platform | File | How to use |
 |---|---|---|
-| Windows 10/11 x64 (Rust 2.1.2 desktop) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Windows-x64.exe) | Double-click (no console window); opens a standalone app window directly. Close the window or click Quit in the top-right corner to exit completely |
-| Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
-| Windows 10/11 x64 (Python 2.1.2 desktop) | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-Windows-x64.exe) | Python 2.1.2 single-file exe (PyInstaller `--windowed`, no console), opens the standalone app window on double-click; no local Python needed. Accepts `--no-browser` and other flags |
-| macOS 11+ (Rust 2.1.2 universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-26-intel` (runs natively on both Intel and Apple Silicon). Unzip and double-click to open the standalone app window; unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
-| macOS 11+ (Python 2.1.2 native `.app`) | [`python/release/BloatCodec-Python-macOS-native.zip`](python/release/BloatCodec-Python-macOS-native.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-macOS-native.zip) | Native `.app` built with PyInstaller by GitHub Actions (x86_64, runs on Apple Silicon via Rosetta 2), bundled Python runtime included, no local Python required |
-| macOS 11+ (Python 2.1.2 lightweight `.app` launcher) | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-macOS.zip) | Launcher script + source (~82 KB), requires local `python3`; double-click `.app` to open the standalone app window. Output goes to `~/BloatCodec/output` |
-| Any platform (Rust source) | Repository source | `cargo build --release` (requires a stable Rust toolchain); binaries land in `target/release/` |
-| Any platform (Python source) | `python/` | `python python/app.py` or `python python/bloatcodec.py compress ...` (Python 3.9+, standard library only) |
+| Windows 10/11 x64 (Rust 2.1.3 desktop) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Windows-x64.exe) | Double-click (no console window); the exe opens its own native window (embedded WebView2, no browser launched). Close the window or click Quit in the top-right corner to exit completely |
+| Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
+| Windows 10/11 x64 (Python 2.1.3 desktop) | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Python-Windows-x64.exe) | Python 2.1.3 single-file exe (PyInstaller `--windowed` + pywebview, no console), opens its own native window (embedded WebView2) on double-click; no local Python needed. Accepts `--no-browser` and other flags |
+| macOS 11+ (Rust 2.1.3 universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-26-intel` (runs natively on both Intel and Apple Silicon). The `.app` creates its own window (embedded WKWebView); unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
+| macOS 11+ (Python 2.1.3 native `.app`) | [`python/release/BloatCodec-Python-macOS-native.zip`](python/release/BloatCodec-Python-macOS-native.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Python-macOS-native.zip) | Native `.app` built with PyInstaller + pywebview (x86_64, runs on Apple Silicon via Rosetta 2); the `.app` creates its own window (embedded WKWebView); bundled Python runtime included, no local Python required |
+| Any platform (Rust source) | Repository source | `cargo build --release` (requires a stable Rust toolchain; Windows / macOS use the system embedded WebView, no browser is launched) |
+| Any platform (Python source) | `python/` | `pip install pywebview`, then `python python/app.py`; or `python python/bloatcodec.py compress ...` (engine uses only the standard library; Python 3.9+) |
 
-**How the standalone window works**: in 2.1.2 the window runs through an installed Edge or Chrome using its `--app` application mode (Windows prefers Edge, then Chrome; macOS prefers Chrome, then Edge). The window renders only the BloatCodec UI — no address bar, tabs or browser chrome. If neither Edge nor Chrome is installed, it falls back to the default browser (in that case the server stays running until you click Quit in the top-right corner). Pass `--browser` to explicitly use a regular browser tab, or `--no-browser` for headless mode.
+**About the native window**: on Windows the window belongs to the `BloatCodec-Windows-x64.exe` / `BloatCodec-Python-Windows-x64.exe` process itself and renders through the system **WebView2 Runtime** (built into Windows 11; if missing on a trimmed Windows 10, the app shows a prompt to install Microsoft Edge WebView2 Runtime and never opens a browser automatically). On macOS the window belongs to the `.app` and renders through the system **WKWebView**. No Edge / Chrome / Safari process is launched, and there is no address bar or tab strip. In native mode, the Download button copies the output straight into the system Downloads folder (auto-numbering duplicates); "Open output folder" still reveals `output/`. Pass `--browser` to explicitly use a regular browser tab, or `--no-browser` for server-only mode.
 
-> **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon); the Python edition ships both a native `.app` (PyInstaller, x86_64, bundled Python) and a lightweight launcher (needs local `python3`). CI macOS jobs use `macos-26-intel`: GitHub retired all macOS 14 images on 2026-11-02, and on free-plan accounts the Arm64 labels (`macos-15` / `macos-26` / `macos-latest`) queue indefinitely while Intel labels schedule normally. All macOS packages are unsigned and unnotarized: on first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
-> **Older releases**: available on the Releases page. Starting with v2.1.2, the Rust and Python editions share the same version number and release tag.
+> **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon); the Python edition ships a native `.app` (PyInstaller + pywebview, x86_64, bundled Python runtime). CI macOS jobs use `macos-26-intel`: GitHub retired all macOS 14 images on 2026-11-02, and on free-plan accounts the Arm64 labels (`macos-15` / `macos-26` / `macos-latest`) queue indefinitely while Intel labels schedule normally. All macOS packages are unsigned and unnotarized: on first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
+>
+> **Older releases**: available on the Releases page. Starting with v2.1.2, the Rust and Python editions share the same version number and release tag; starting with v2.1.3 the window is the app's own native window (no browser involved).
+
 ## What's new in 2.0
 
 | | v1.0.0 (Python) | v2.0.0 (Rust) |
@@ -91,13 +92,22 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 
 A visual redesign of the shared front end — same features and API, calmer and cleaner: neutral off-white background, hairline 1px borders instead of shadows, monospace numerals, a single restrained accent color. Removed the dotted grid, glow gradients, `01/02/03` step badges, decorative pills and the dark high-drama result card.
 
-### What's new in 2.1.2 (standalone window & unified versioning)
+### What's new in 2.1.2 (standalone window & unified versioning — superseded by 2.1.3)
 
 - **Standalone app window**: no longer opens a default browser tab by default. Uses Edge/Chrome `--app=` with an isolated temporary user-data directory (no browser profile pollution or tab merging), window title `BloatCodec`, and app icon.
 - **Close window to quit**: the backend watches the app-window process and stops the local server and cleans the temporary profile as soon as the window closes. The top-right Quit button closes the window and stops the service too.
 - **Window polish**: added `manifest.webmanifest` (`display: standalone`), PNG icon and a compact `favicon.ico`; explicit `download` attributes on download links, and best-effort `window.close()` after quitting.
 - **No Python console + unified versions**: Python `APP_VERSION` is now `2.1.2` (same as Rust), PyInstaller uses `--windowed` (`runw.exe` bootloader, no black console), `--browser` opens a classic browser tab, and missing Edge/Chrome falls back to the default browser.
 - **CI fix**: macOS 14 runner images were retired and Arm64 labels queue indefinitely on free-plan accounts, so both macOS jobs now use `macos-26-intel`; the Rust universal `.app` and Python native `.app` build normally again.
+
+### What's new in 2.1.3 (native desktop window, no browser)
+
+- **Rust native window (tao + wry)**: Windows uses the system-embedded **WebView2**; macOS uses the system **WKWebView**. The window, taskbar / Dock icon and title bar all belong to the BloatCodec process itself. No Edge / Chrome / Safari is launched and there is no `--app` browser mode any more.
+- **Python native window (pywebview)**: WebView2 (`edgechromium`) on Windows, WKWebView (`cocoa`) on macOS; PyInstaller keeps `--windowed` (no console) and the window is owned by the exe / `.app` itself.
+- **Close window to quit**: closing the window ends the main event loop, stops the local server and exits the process; the top-right Quit button calls `/api/shutdown`, destroys the native window and exits.
+- **Native downloads**: in native mode the Download button calls `/api/save`, which copies the file directly into the system Downloads folder (auto-numbering duplicates) instead of relying on browser download behaviour; browser mode still uses plain download links.
+- **macOS app behaviour**: `LSUIElement` is removed so the `.app` shows its icon in the Dock; macOS builds continue to use `macos-26-intel` runners (Rust universal binary + Python native `.app`).
+- **Packaging**: the Python-based macOS lightweight launcher was removed; macOS ships the two native `.app` builds, and the Python edition bundles `pywebview` inside its exe / `.app`.
 
 ## Features
 
@@ -110,7 +120,7 @@ A visual redesign of the shared front end — same features and API, calmer and 
 - **Any file size**: upload, compression, verification and extraction are fully streamed; the source size is limited only by free disk space; ZIP64 kicks in automatically at ≥ 4 GiB
 - **Streaming engine**: writing, read-back verification and extraction are all streamed; memory use is independent of both source and target size
 - **Empty files are ∞**: a 0-byte source can "bloat" to any size and still extracts to 0 bytes
-- **Two editions**: Rust 2.1.2 (1.2 MB single file, zero runtime) and Python 2.1.2 (`python/`, standard library only) sharing the same version number, front end and standalone window
+- **Two editions**: Rust 2.1.3 (1.2 MB single file, zero runtime) and Python 2.1.3 (`python/`, standard library only) sharing the same version number, front end and standalone window
 - **Single-file distribution**: double-click on Windows; one `.app` on macOS
 
 ## How to use
@@ -162,20 +172,21 @@ Start the GUI (the default when no subcommand is given):
 bloatcodec                       # start the local server and open http://127.0.0.1:8765/
 bloatcodec serve                 # same, explicit form
 bloatcodec serve --port 9000     # starting port (auto-increments if busy)
-bloatcodec serve --browser       # open in a regular default-browser tab
+bloatcodec serve --browser       # explicitly open in a regular default-browser tab
 bloatcodec serve --no-browser    # start server only, do not open a window/browser
 ```
 
 Equivalent commands with the Windows release builds: `BloatCodec-Windows-x64.exe serve --no-browser`, `bloatcodec-cli-windows-x64.exe compress ...`.
 
-Python 2.1.2 commands (inside `python/`):
+Python 2.1.3 commands (inside `python/`):
 
 ```bash
 python bloatcodec.py compress input.txt -o input.txt.gz --size 8M
 python bloatcodec.py compress input.txt -o input.txt.zip --format zip --ratio 5000
 python bloatcodec.py decompress input.txt.gz -o restored.txt
 python bloatcodec.py demo
-python app.py                    # start the Python standalone app window
+python app.py                    # install the native window dependency once: pip install pywebview
+# start the Python native window
 ```
 
 Packaged Python build: `BloatCodec-Python-Windows-x64.exe serve --no-browser`.
@@ -293,22 +304,22 @@ Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 
 ```
 .
-├── Cargo.toml / Cargo.lock     # Rust package (version 2.1.2) and locked dependencies
+├── Cargo.toml / Cargo.lock     # Rust package (version 2.1.3) and locked dependencies
 ├── build.rs                    # Embeds icon and version resources on Windows
 ├── src/
 │   ├── lib.rs                  # Shared constants, human/parse_size helpers
 │   ├── engine.rs               # BC-1 engine: streaming write_gz_stream / write_zip_stream / decode_file / verify_file (incl. ZIP64) + 12 unit tests
 │   ├── server.rs               # Local HTTP server (127.0.0.1) and all API routes
 │   ├── cli.rs                  # CLI: serve / compress / decompress / demo
-│   ├── app_window.rs           # Standalone app window (Edge/Chrome --app mode, close-to-quit monitor)
+│   ├── app_window.rs           # Native app window (tao + wry: WebView2 on Windows / WKWebView on macOS)
 │   └── bin/
 │       ├── bloatcodec.rs       # Console build (CLI + server)
 │       └── bloatcodec-gui.rs   # Windows GUI-subsystem build (no console on double-click)
-├── python/                     # Python 2.1.2 edition (feature parity with Rust)
+├── python/                     # Python 2.1.3 edition (feature parity with Rust)
 │   ├── bloatcodec.py           # BC-1 engine + CLI (streaming gz/zip, ZIP64)
 │   ├── app.py                  # Local web server (streaming uploads, dynamic disk limits)
 │   ├── run.bat                 # Quick start from source (Windows)
-│   ├── scripts/                # build_windows.bat / build_macos_bundle.py
+│   ├── scripts/                # build_windows.bat
 │   └── release/                # BloatCodec-Python-Windows-x64.exe / BloatCodec-Python-macOS.zip
 ├── web/                        # Shared front end (Rust / Python, dynamic version badge and engine name)
 │   ├── index.html
@@ -371,23 +382,21 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 
 > **Windows GNU toolchain note**: if you use `x86_64-pc-windows-gnu` without MinGW installed, compiling `chrono` (raw-dylib) needs `dlltool.exe` on `PATH` (e.g. from w64devkit or MSYS2). The default MSVC toolchain (Visual Studio Build Tools) needs no extra setup, and GitHub Actions `windows-latest` uses MSVC.
 
-### Python 2.1.2 edition
+### Python 2.1.3 edition
 
-Requires only Python 3.9+ (standard library at runtime; PyInstaller is needed only for packaging):
+Requires Python 3.9+; the desktop window depends on `pywebview` (`pip install pywebview`), and PyInstaller is needed only for packaging:
 
 ```bash
 # 1. Run directly
 cd python
-python app.py                              # start the Python standalone app window
+python app.py                              # install the native window dependency once: pip install pywebview
+# start the Python native window
 python bloatcodec.py compress input.txt -o input.txt.gz --size 8M
 python bloatcodec.py decompress input.txt.gz -o restored.txt
 python bloatcodec.py demo
 
 # 2. Build the Windows single-file exe (outputs python/release/BloatCodec-Python-Windows-x64.exe)
 scripts\build_windows.bat
-
-# 3. Build the macOS lightweight launcher (runs on any OS, outputs python/release/BloatCodec-Python-macOS.zip)
-python scripts/build_macos_bundle.py
 ```
 
 ### GitHub Actions
@@ -396,10 +405,13 @@ python scripts/build_macos_bundle.py
 
 - **windows-latest (Rust)**: `cargo test --locked` → `cargo build --release --locked` (MSVC) → uploads `BloatCodec-Windows-x64` (GUI exe + CLI exe)
 - **macos-26-intel (Rust)**: `cargo test --locked` → builds `aarch64-apple-darwin` and `x86_64-apple-darwin` separately and combines them with `lipo` → `scripts/bundle_macos.sh` packages the `.app` → uploads `BloatCodec-macOS`
-- **windows-latest (Python)**: PyInstaller builds `BloatCodec-Python-Windows-x64.exe` → uploads artifact `BloatCodec-Python-Windows-x64`
-- **macos-26-intel (Python)**: PyInstaller builds the native `.app` (`BloatCodec-Python-macOS-native.zip`) plus the lightweight launcher → uploads artifact `BloatCodec-Python-macOS`
+- **windows-latest (Python)**: installs `pywebview`, then PyInstaller builds `BloatCodec-Python-Windows-x64.exe` (native window, no console) → uploads artifact `BloatCodec-Python-Windows-x64`
+- **macos-26-intel (Python)**: installs `pywebview`, then PyInstaller builds the native `.app` (`BloatCodec-Python-macOS-native.zip`, WKWebView window) → uploads artifact `BloatCodec-Python-macOS`
 
 ## FAQ
+
+**Is the window just a browser?**
+No. Starting with v2.1.3, on Windows the window is created by BloatCodec's own exe process (a tao / WinForms window hosting an embedded WebView2 control), and on macOS by the `.app` process (an NSWindow hosting WKWebView). No Edge / Chrome / Safari browser process is launched, and there is no address bar or tab strip. Windows 10/11 normally ships the WebView2 Runtime; if a trimmed system lacks it, the app shows a dialog asking to install the WebView2 Runtime. Only an explicit `--browser` flag opens the default browser.
 
 **Why don't extractors complain?**
 Every empty member is a fully valid gzip member: FEXTRA is a field the spec requires decoders to skip, `0x03 0x00` is a valid empty block, and CRC32 / ISIZE match the (empty) output. ZIP mode relies on the spec-sanctioned SFX-style prefix.
@@ -425,7 +437,7 @@ Right-click `BloatCodec.app` → Open → Open again; or run `xattr -dr com.appl
 **Will it eat a lot of disk space?**
 The output is exactly the target size you set (plus a temporary copy of the source during upload, removed automatically once compression finishes). Check your free space before entering a huge target, and delete outputs via "Open output folder" in the UI when done.
 
-**What is the difference between Rust 2.1.2 and Python 2.1.2?**
+**What is the difference between Rust 2.1.3 and Python 2.1.3?**
 They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no target/ratio caps, and the same front end. The Rust build is a 1.2 MB native executable with zero runtime and is faster (1 B → 1 GiB in ~2.1 s vs ~4.7 s for Python). The Python edition lives in `python/`, uses only the standard library, is easy to read and modify, and packages into an 9.8 MB single-file exe.
 
 ## License
@@ -434,4 +446,4 @@ They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no
 
 ---
 
-<sub>BloatCodec BC-1 · Rust v2.1.2 / Python v2.1.2 · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>
+<sub>BloatCodec BC-1 · Rust v2.1.3 / Python v2.1.3 · For fun and learning: it is an engineering joke about how much redundancy compression formats can carry. Please do not use it for anything malicious.</sub>

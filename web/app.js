@@ -24,6 +24,7 @@
     freeDisk: null,
     reserve: 256 * 1024 * 1024,
     busy: false,
+    native: false,
   };
 
   // ---------- 格式化 ----------
@@ -523,6 +524,27 @@
     loadHistory();
   });
 
+  // 原生窗口模式下，下载按钮由后端直接复制到系统“下载”文件夹（不依赖浏览器下载行为）
+  document.addEventListener("click", async (e) => {
+    const link = e.target.closest("a[href^='/api/download/']");
+    if (!link || !state.native) return;
+    e.preventDefault();
+    const id = decodeURIComponent((link.getAttribute("href") || "").split("/").pop() || "");
+    if (!id) return;
+    try {
+      const res = await fetch("/api/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || "保存失败");
+      toast(`已保存到下载文件夹：${data.name}`, "ok");
+    } catch (err) {
+      toast(err.message || "保存失败", "error");
+    }
+  });
+
   document.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-reveal]");
     if (!btn) return;
@@ -552,6 +574,7 @@
     .then((res) => res.json())
     .then((info) => {
       if (info && info.ok) {
+        state.native = !!info.nativeWindow;
         const isRust = info.engine === "rust";
         const engName = isRust ? "Rust 原生引擎" : "Python 引擎";
         const verEl = $("#app-version");
