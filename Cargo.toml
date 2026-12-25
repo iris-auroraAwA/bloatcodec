@@ -1,6 +1,6 @@
 [package]
 name = "bloatcodec"
-version = "2.1.1"
+version = "2.1.2"
 edition = "2021"
 rust-version = "1.74"
 description = "BloatCodec BC-1 — an intentional anti-compression tool: output is a valid gzip/zip far larger than the source"

@@ -359,7 +359,7 @@
         <div class="stat"><span>源文件 SHA-256</span><strong class="mono" title="${esc(job.sha256)}">${esc(hashShort)}</strong></div>
       </div>
       <div class="result-actions">
-        <a class="btn primary sm" href="${job.downloadUrl}">${ICON.download}<span>下载压缩包</span></a>
+        <a class="btn primary sm" href="${job.downloadUrl}" download="${esc(job.outputName)}">${ICON.download}<span>下载压缩包</span></a>
         <button class="btn ghost sm" type="button" data-reveal="${job.id}">${ICON.folder}<span>在文件夹中显示</span></button>
       </div>
       <p class="saved-path" title="${esc(job.savedPath)}">已保存至 ${esc(job.savedRel)}</p>`;
@@ -404,7 +404,7 @@
         <div class="dec-flow"><span>${fmtBytes(job.archiveSize)}</span><i>→</i><span>${fmtBytes(job.outputSize)}</span></div>
         ${job.preview ? `<pre class="preview">${esc(job.preview)}</pre>` : ""}
         <div class="dec-actions">
-          <a class="btn primary sm" href="${job.downloadUrl}">${ICON.download}<span>下载还原文件</span></a>
+          <a class="btn primary sm" href="${job.downloadUrl}" download="${esc(job.outputName)}">${ICON.download}<span>下载还原文件</span></a>
           <button class="btn ghost sm" type="button" data-reveal="${job.id}">${ICON.folder}<span>在文件夹中显示</span></button>
         </div>`;
       out.classList.remove("hidden");
@@ -437,7 +437,7 @@
     }
     list.innerHTML = jobs.slice(0, 12).map((job) => {
       const actions = `
-        <a class="icon-btn" href="${job.downloadUrl}" title="下载" aria-label="下载 ${esc(job.outputName)}">${ICON.download}</a>
+        <a class="icon-btn" href="${job.downloadUrl}" download="${esc(job.outputName)}" title="下载" aria-label="下载 ${esc(job.outputName)}">${ICON.download}</a>
         <button class="icon-btn" type="button" data-reveal="${job.id}" title="在文件夹中显示" aria-label="在文件夹中显示">${ICON.folder}</button>`;
       if (job.kind === "compress") {
         const tag = job.format === "gz"
@@ -511,8 +511,9 @@
     } catch (_) { /* 服务已停止 */ }
     const bye = document.createElement("div");
     bye.className = "bye-screen";
-    bye.innerHTML = '<div class="bye-card"><div class="bye-logo">BC</div><h2>BloatCodec 已退出</h2><p>本地服务已停止，现在可以关闭这个页面了。</p></div>';
+    bye.innerHTML = '<div class="bye-card"><div class="bye-logo">BC</div><h2>BloatCodec 已退出</h2><p>本地服务已停止。若窗口未自动关闭，可直接关闭此窗口。</p></div>';
     document.body.appendChild(bye);
+    setTimeout(() => { try { window.close(); } catch (_) {} }, 120);
   });
 
   $("#btn-clear-history").addEventListener("click", async () => {

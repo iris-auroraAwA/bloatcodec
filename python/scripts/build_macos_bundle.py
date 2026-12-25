@@ -5,7 +5,7 @@
 ==================================================================
 在任意系统上都能运行（纯 Python 标准库 + zipfile 保留 Unix 权限位）。
 .app 内是启动脚本 + 源码（共享仓库根目录的 web/ 前端），双击时调用系统
-python3 启动本地服务并自动打开浏览器，输出目录为 ~/BloatCodec/output。
+python3 启动本地服务并默认打开独立应用窗口（Edge / Chrome --app 模式），输出目录为 ~/BloatCodec/output。
 
     python scripts/build_macos_bundle.py
 """
@@ -23,10 +23,12 @@ BUILD = os.path.join(PY_DIR, "build", "mac")
 APP = os.path.join(BUILD, "BloatCodec.app")
 RELEASE = os.path.join(PY_DIR, "release")
 ZIP_PATH = os.path.join(RELEASE, "BloatCodec-Python-macOS.zip")
-VERSION = "1.1.1"
+import sys
+sys.path.insert(0, PY_DIR)
+from bloatcodec import APP_VERSION as VERSION  # noqa: E402
 
 LAUNCHER = """#!/bin/bash
-# BloatCodec macOS 启动器（Python 版）：调用 python3 启动本地服务并自动打开浏览器
+# BloatCodec macOS 启动器（Python 版）：调用 python3 启动本地服务并打开独立应用窗口
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
 PY="$(command -v python3 || true)"
@@ -51,8 +53,9 @@ INFO_PLIST = f"""<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>LSUIElement</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-  <key>NSHumanReadableCopyright</key><string>MIT License · BloatCodec BC-1 (Python 1.1.1)</string>
+  <key>NSHumanReadableCopyright</key><string>MIT License · BloatCodec BC-1 (Python {VERSION})</string>
 </dict>
 </plist>
 """
@@ -61,7 +64,8 @@ README_MAC = f"""BloatCodec macOS 版（Python {VERSION}）使用说明
 ================================================
 
 1. 解压后把 BloatCodec.app 拖到「应用程序」文件夹（或任意位置）。
-2. 双击 BloatCodec.app，稍等片刻浏览器会自动打开 http://127.0.0.1:8765/。
+2. 双击 BloatCodec.app，稍等片刻会弹出独立的 BloatCodec 应用窗口（优先使用 Edge / Chrome 的独立窗口模式，无地址栏）。
+   若系统未安装 Edge / Chrome，则回退到默认浏览器打开 http://127.0.0.1:8765/。
 3. 首次打开如果提示“无法验证开发者”（Gatekeeper 拦截未签名应用）：
    - 右键点击 BloatCodec.app → 选择「打开」→ 在弹窗里再点「打开」；或
    - 在终端执行：xattr -dr com.apple.quarantine /Applications/BloatCodec.app
@@ -69,7 +73,7 @@ README_MAC = f"""BloatCodec macOS 版（Python {VERSION}）使用说明
    如果系统没有 python3，会弹出提示；可执行 xcode-select --install 或到
    https://www.python.org/downloads/ 安装。
 5. 生成的压缩包保存在 ~/BloatCodec/output/（界面右上角「打开输出文件夹」可直接打开）。
-6. 退出应用：点击界面右上角「退出应用」，或在「活动监视器」中结束 Python 进程。
+6. 退出应用：直接关闭 BloatCodec 窗口（本地服务会自动停止），或点击界面右上角「退出」。
 
 说明：本包是启动器 + 源码形式的 .app。仓库的 GitHub Actions 工作流可以在
 macOS 运行器上用 PyInstaller 构建原生可执行文件（无需本机 Python）。

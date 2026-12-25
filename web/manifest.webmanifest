@@ -1,0 +1,18 @@
+{
+  "name": "BloatCodec",
+  "short_name": "BloatCodec",
+  "description": "越压越大的膨胀压缩工具（BC-1）",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f4f1",
+  "theme_color": "#f4f4f1",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

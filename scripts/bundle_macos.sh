@@ -57,6 +57,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>LSUIElement</key>
+	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>MIT License © 2026 iris-auroraAwA</string>
 </dict>

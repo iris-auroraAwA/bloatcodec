@@ -22,10 +22,15 @@ pub const MAX_JOBS: usize = 40;
 const INDEX_HTML: &[u8] = include_bytes!("../web/index.html");
 const STYLE_CSS: &[u8] = include_bytes!("../web/style.css");
 const APP_JS: &[u8] = include_bytes!("../web/app.js");
+const ICON_PNG: &[u8] = include_bytes!("../web/icon.png");
+const FAVICON_ICO: &[u8] = include_bytes!("../web/favicon.ico");
+const MANIFEST_JSON: &[u8] = include_bytes!("../web/manifest.webmanifest");
 
 pub struct ServeOptions {
     pub port: u16,
     pub no_browser: bool,
+    /// 默认 true：用 Edge/Chrome 的 --app 模式打开独立桌面窗口；false 则使用默认浏览器标签页。
+    pub app_window: bool,
 }
 
 pub struct AppState {
@@ -362,15 +367,6 @@ fn respond_json(w: &mut TcpStream, status: u16, payload: &Value) -> io::Result<(
     w.flush()
 }
 
-fn respond_empty(w: &mut TcpStream, status: u16) -> io::Result<()> {
-    let head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-        status,
-        reason_phrase(status)
-    );
-    w.write_all(head.as_bytes())?;
-    w.flush()
-}
 
 fn read_body(
     reader: &mut BufReader<TcpStream>,
@@ -532,10 +528,6 @@ fn route(
                 serve_download(writer, Path::new(saved), name)?;
                 return Ok(());
             }
-            if path == "/favicon.ico" {
-                respond_empty(writer, 204)?;
-                return Ok(());
-            }
             return serve_static(writer, path);
         }
         "POST" => match path {
@@ -554,6 +546,7 @@ fn route(
             "/api/shutdown" => {
                 respond_json(writer, 200, &json!({"ok": true}))?;
                 let _ = writer.flush();
+                crate::app_window::close_app_window();
                 thread::spawn(|| {
                     thread::sleep(Duration::from_millis(250));
                     std::process::exit(0);
@@ -571,6 +564,9 @@ fn serve_static(w: &mut TcpStream, path: &str) -> Result<(), ConnError> {
         "/" | "/index.html" => (INDEX_HTML, "text/html; charset=utf-8"),
         "/style.css" => (STYLE_CSS, "text/css; charset=utf-8"),
         "/app.js" => (APP_JS, "application/javascript; charset=utf-8"),
+        "/icon.png" => (ICON_PNG, "image/png"),
+        "/favicon.ico" => (FAVICON_ICO, "image/x-icon"),
+        "/manifest.webmanifest" => (MANIFEST_JSON, "application/manifest+json; charset=utf-8"),
         _ => return api(404, "页面不存在"),
     };
     let head = format!(
@@ -1030,8 +1026,16 @@ pub fn serve(opts: ServeOptions) -> i32 {
 
     if !opts.no_browser {
         let url_clone = url.clone();
+        let app_window = opts.app_window;
         thread::spawn(move || {
-            thread::sleep(Duration::from_millis(700));
+            thread::sleep(Duration::from_millis(250));
+            if app_window {
+                if crate::app_window::open_app_window(&url_clone) {
+                    outln!("已打开独立应用窗口；关闭窗口即退出本地服务");
+                    return;
+                }
+                outln!("未找到 Edge / Chrome，回退到默认浏览器打开");
+            }
             open_browser(&url_clone);
         });
     }

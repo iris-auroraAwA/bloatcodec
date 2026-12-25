@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-BloatCodec BC-1 —— 「越压越大」压缩算法（Python 版 1.1.1）
+BloatCodec BC-1 —— 「越压越大」压缩算法（Python 版 2.1.2）
 =========================================================
 
 设计目标：把一个文件“压缩”成体积远大于原文件的合法压缩包，而且任何普通解压
@@ -53,7 +53,7 @@ import zipfile
 import zlib
 
 ALGO_VERSION = "BC-1"
-APP_VERSION = "1.1.1"
+APP_VERSION = "2.1.2"
 VERSION = ALGO_VERSION  # 填充种子派生用的算法代号
 
 GZ_MAGIC = b"\x1f\x8b"

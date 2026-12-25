@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-BloatCodec 本地 Web 应用（Python 版 1.1.1）
-==========================================
-零依赖（只用 Python 标准库）：启动一个只监听 127.0.0.1 的小服务，前端页面在
-web/ 目录下（与 Rust 版共享同一份前端），压缩 / 解压复用 bloatcodec.py 的 BC-1 引擎。
+BloatCodec 桌面应用（Python 版 2.1.2）
+=====================================
+零第三方运行时依赖（引擎只用 Python 标准库）：启动一个只监听 127.0.0.1 的小服务，
+前端页面在 web/ 目录下（与 Rust 版共享同一份前端），压缩 / 解压复用 bloatcodec.py。
 
-1.1.1：上传、压缩、校验、解压全程流式，源文件大小 / 目标体积 / 倍率都没有固定上限，
-只受磁盘剩余空间限制；ZIP 模式源文件 ≥ 4 GiB 自动启用 ZIP64。
+2.1.2：默认用 Edge / Chrome 的 --app 模式打开独立桌面窗口（无地址栏、独立任务栏窗口），
+关闭窗口即停止本地服务；--browser 可改用传统浏览器标签页，--no-browser 只启动服务。
+Python 版版本号与 Rust 版统一为 2.1.2。
 
-    python app.py            # 启动并自动打开浏览器
+    python app.py            # 启动独立应用窗口
+    python app.py --browser  # 在默认浏览器标签页中打开
     python app.py --no-browser --port 8765
 """
 
@@ -23,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -74,6 +77,7 @@ STATIC_TYPES = {
     ".svg": "image/svg+xml",
     ".png": "image/png",
     ".ico": "image/x-icon",
+    ".webmanifest": "application/manifest+json; charset=utf-8",
 }
 
 _BAD_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -313,13 +317,7 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_file(job["savedPath"], download_name=job["outputName"])
             return
 
-        if path == "/favicon.ico":
-            self.send_response(204)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-
-        # 静态资源
+        # 静态资源（含 icon.png / favicon.ico / manifest.webmanifest）
         rel = "index.html" if path in ("/", "/index.html") else path.lstrip("/")
         candidate = os.path.realpath(os.path.join(WEB_DIR, rel))
         web_root = os.path.realpath(WEB_DIR)
@@ -361,7 +359,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
         elif path == "/api/shutdown":
             self._send_json(200, {"ok": True})
-            timer = threading.Timer(0.25, self.server.shutdown)
+            def _shutdown():
+                _close_app_window()
+                self.server.shutdown()
+            timer = threading.Timer(0.25, _shutdown)
             timer.daemon = True
             timer.start()
         else:
@@ -571,8 +572,110 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    block_on_close = False
     if os.name == "nt":
         allow_reuse_address = False
+
+
+# --------------------------------------------------------------------------
+# 独立应用窗口（Edge / Chrome --app 模式）
+# --------------------------------------------------------------------------
+
+_window_lock = threading.Lock()
+_window_proc: subprocess.Popen | None = None
+
+
+def _app_browser_candidates() -> list[str]:
+    candidates: list[str] = []
+    if os.name == "nt":
+        for key in ("ProgramFiles(x86)", "ProgramFiles"):
+            base = os.environ.get(key)
+            if base:
+                candidates.append(os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"))
+        for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            base = os.environ.get(key)
+            if base:
+                candidates.append(os.path.join(base, "Google", "Chrome", "Application", "chrome.exe"))
+        for name in ("msedge", "chrome"):
+            found = shutil.which(name)
+            if found:
+                candidates.append(found)
+    elif sys.platform == "darwin":
+        roots = ["/Applications"]
+        home = os.path.expanduser("~")
+        roots.append(os.path.join(home, "Applications"))
+        rels = [
+            "Google Chrome.app/Contents/MacOS/Google Chrome",
+            "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "Chromium.app/Contents/MacOS/Chromium",
+        ]
+        for root in roots:
+            for rel in rels:
+                candidates.append(os.path.join(root, rel))
+    else:
+        for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge"):
+            found = shutil.which(name)
+            if found:
+                candidates.append(found)
+    seen: set[str] = set()
+    result: list[str] = []
+    for p in candidates:
+        if p not in seen and os.path.isfile(p):
+            seen.add(p)
+            result.append(p)
+    return result
+
+
+def _cleanup_profile(path: str) -> None:
+    for _ in range(20):
+        shutil.rmtree(path, ignore_errors=True)
+        if not os.path.exists(path):
+            return
+        time.sleep(0.3)
+
+
+def _close_app_window() -> None:
+    with _window_lock:
+        proc = _window_proc
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+def _open_app_window(url: str, httpd: Server) -> bool:
+    """打开独立应用窗口并监视其生命周期；成功返回 True，找不到可用浏览器返回 False。"""
+    global _window_proc
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    for exe in _app_browser_candidates():
+        profile = tempfile.mkdtemp(prefix="bloatcodec-window-")
+        args = [
+            exe,
+            f"--app={url}",
+            f"--user-data-dir={profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-session-crashed-bubble",
+            "--window-size=1180,860",
+        ]
+        try:
+            proc = subprocess.Popen(args, creationflags=creationflags)
+        except OSError:
+            shutil.rmtree(profile, ignore_errors=True)
+            continue
+        with _window_lock:
+            _window_proc = proc
+
+        def _watch(p=proc, prof=profile):
+            p.wait()
+            time.sleep(0.3)
+            _cleanup_profile(prof)
+            httpd.shutdown()
+
+        threading.Thread(target=_watch, daemon=True).start()
+        return True
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -590,11 +693,13 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
 
-    parser = argparse.ArgumentParser(description="BloatCodec 本地 Web 应用（Python 版）")
+    parser = argparse.ArgumentParser(description="BloatCodec 桌面应用（Python 版）")
     parser.add_argument("--version", action="version",
                         version=f"BloatCodec {engine.APP_VERSION}（{engine.ALGO_VERSION} · Python）")
     parser.add_argument("--port", type=int, default=8765, help="起始端口（被占用时自动顺延）")
-    parser.add_argument("--no-browser", action="store_true", help="不自动打开浏览器")
+    parser.add_argument("--no-browser", action="store_true", help="只启动本地服务，不自动打开窗口/浏览器")
+    parser.add_argument("--browser", action="store_true",
+                        help="在默认浏览器标签页中打开（默认使用独立应用窗口）")
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv and raw_argv[0] in ("serve", "gui", "web", "app"):
         raw_argv = raw_argv[1:]
@@ -621,12 +726,20 @@ def main(argv: list[str] | None = None) -> int:
     print(f"体积 / 倍率 / 源文件大小均不设上限，只受磁盘剩余空间限制（预留 {engine.human(DISK_RESERVE)}）")
     print("按 Ctrl+C 停止服务")
     if not args.no_browser:
-        threading.Timer(0.7, lambda: webbrowser.open(url)).start()
+        def _launch():
+            if not args.browser and _open_app_window(url, httpd):
+                print("已打开独立应用窗口；关闭窗口即退出本地服务")
+            else:
+                if not args.browser:
+                    print("未找到 Edge / Chrome，回退到默认浏览器打开")
+                webbrowser.open(url)
+        threading.Timer(0.25, _launch).start()
     try:
-        httpd.serve_forever()
+        httpd.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:
         print("\n已停止")
     finally:
+        _close_app_window()
         httpd.server_close()
     return 0
 

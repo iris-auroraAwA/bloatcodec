@@ -4,6 +4,7 @@
 //! - [`server`]：只监听 127.0.0.1 的本地 Web 服务（前端资源内嵌在二进制里）
 //! - [`cli`]：命令行入口（serve / compress / decompress / demo）
 
+pub mod app_window;
 pub mod cli;
 pub mod engine;
 pub mod server;
