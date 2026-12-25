@@ -50,14 +50,15 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 | Windows 10/11 x64（Rust 2.1.2 桌面版） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Windows-x64.exe) | 双击运行（无控制台窗口），直接弹出独立应用窗口；关闭窗口或点右上角「退出」即可完全退出 |
 | Windows 10/11 x64（命令行） | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/bloatcodec-cli-windows-x64.exe) | 在终端里执行 `bloatcodec-cli-windows-x64.exe compress ...` 等子命令 |
 | Windows 10/11 x64（Python 2.1.2 桌面版） | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-Windows-x64.exe) | Python 2.1.2 单文件 exe（PyInstaller `--windowed` 无控制台），双击直接打开独立应用窗口，无需本机安装 Python；也可加 `--no-browser` 等参数 |
+| macOS 11+（Rust 2.1.2 通用二进制 arm64 + x86_64） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-macOS.zip) | 由 GitHub Actions 在 `macos-26-intel` runner 上用 `lipo` 合成的原生 `.app`（Intel 与 Apple Silicon 都能原生运行）；解压后双击打开独立应用窗口，未签名首次打开请右键 →「打开」；输出目录 `~/BloatCodec/output` |
+| macOS 11+（Python 2.1.2 原生 `.app`） | [`python/release/BloatCodec-Python-macOS-native.zip`](python/release/BloatCodec-Python-macOS-native.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-macOS-native.zip) | GitHub Actions 用 PyInstaller 构建的原生 `.app`（x86_64，Apple Silicon 经 Rosetta 2 运行），内置 Python 运行时，无需本机 Python |
 | macOS 11+（Python 2.1.2 轻量 `.app` 启动包） | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-macOS.zip) | 启动脚本 + 源码（约 82 KB），需要本机 `python3`；双击 `.app` 打开独立应用窗口，输出目录 `~/BloatCodec/output` |
 | 任意平台（Rust 源码） | 仓库源码 | `cargo build --release`（需要 stable Rust 工具链），产物在 `target/release/` |
 | 任意平台（Python 源码） | `python/` | `python python/app.py` 或 `python python/bloatcodec.py compress ...`（需要 Python 3.9+，运行时零第三方依赖） |
 
 **窗口与浏览器的关系**：2.1.2 的「独立应用窗口」通过系统已安装的 Edge 或 Chrome 的 `--app` 应用模式运行（Windows 优先 Edge，其次 Chrome；macOS 优先 Chrome，其次 Edge），窗口内只渲染 BloatCodec 界面，没有地址栏、标签页和其他浏览器 UI。若系统未安装 Edge / Chrome，会自动回退到默认浏览器打开；此时本地服务不会随关窗自动退出，可点界面右上角「退出」停止。想在普通浏览器标签页中使用时，加 `--browser` 参数即可。
 
-> **macOS 版说明**：本版 GitHub Release 附带 Python 轻量 `.app` 启动包（需要本机 `python3`）。原生通用二进制 `BloatCodec-macOS.zip` 与 Python 原生 PyInstaller `.app` 由 CI 的 `macos-14` runner 构建，当前因账号级 macOS runner 调度受限暂未产出，runner 恢复后补发。所有 macOS 包都未做 Apple 公证 / 签名，首次打开若被 Gatekeeper 拦截：右键 →「打开」，或执行 `xattr -dr com.apple.quarantine BloatCodec.app`。
->
+> **macOS 版说明**：Rust 版 `BloatCodec-macOS.zip` 内含真正的 Mach-O 通用二进制（Intel 与 Apple Silicon 都能原生运行）；Python 版同时提供原生 `.app`（PyInstaller，x86_64，内置 Python）与轻量启动包（需要本机 `python3`）。CI 的 macOS job 使用 `macos-26-intel`（GitHub 已于 2026-11-02 退役 macOS 14 镜像；免费账号下 Arm64 标签 `macos-15` / `macos-26` / `macos-latest` 会长时间排队，Intel 标签可正常调度）。所有 macOS 包都未做 Apple 公证 / 签名，首次打开若被 Gatekeeper 拦截：右键 →「打开」，或执行 `xattr -dr com.apple.quarantine BloatCodec.app`。
 > **历史版本**：旧版可在 Releases 页面下载；v2.1.1（Rust）与 Python 1.1.1 源码分别对应标签 `v2.1.1` / `v1.1.1`。从 v2.1.2 起 Rust 版与 Python 版统一使用同一版本号、同一个 Release。
 ## 2.0 有什么变化
 
@@ -97,6 +98,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 - **关窗即退出**：后端进程监视独立窗口进程，关闭窗口后自动停止本地服务、清理临时配置目录；点击界面右上角「退出」也会先关闭窗口再停止服务。
 - **前端窗口化细节**：新增 `manifest.webmanifest`（`display: standalone`）、PNG 图标与紧凑 `favicon.ico`；下载链接显式使用 `download` 属性，退出成功后尝试自动关闭窗口。
 - **Python 无控制台 + 版本统一**：Python 版 `APP_VERSION` 升级为 `2.1.2`（与 Rust 版一致），PyInstaller 打包加入 `--windowed`（`runw.exe` 引导器，不再出现黑色控制台），`--browser` 参数可切换回传统浏览器标签页，找不到 Edge/Chrome 时自动回退默认浏览器。
+- **CI 修复**：macOS 14 runner 镜像退役、Arm64 标签在免费账号下长时间排队，macOS 构建 job 改用 `macos-26-intel`，Rust 通用二进制 `.app` 与 Python 原生 `.app` 恢复正常产出。
 ## 功能特性
 
 - **拖拽即用**：拖入任意文件，选择 GZ / ZIP 输出格式，按目标体积或膨胀倍率“压缩”
@@ -392,9 +394,9 @@ python scripts/build_macos_bundle.py
 `.github/workflows/build.yml` 会在 `v*` 标签推送或手动触发时：
 
 - **windows-latest（Rust）**：`cargo test --locked` → `cargo build --release --locked`（MSVC）→ 上传 `BloatCodec-Windows-x64`（GUI exe + CLI exe）
-- **macos-14（Rust）**：`cargo test --locked` → 分别构建 `aarch64-apple-darwin` 与 `x86_64-apple-darwin` 并用 `lipo` 合成通用二进制 → `scripts/bundle_macos.sh` 打包 `.app` → 上传 `BloatCodec-macOS`
+- **macos-26-intel（Rust）**：`cargo test --locked` → 分别构建 `aarch64-apple-darwin` 与 `x86_64-apple-darwin` 并用 `lipo` 合成通用二进制 → `scripts/bundle_macos.sh` 打包 `.app` → 上传 `BloatCodec-macOS`
 - **windows-latest（Python）**：PyInstaller 打包 `BloatCodec-Python-Windows-x64.exe` → 上传 artifact `BloatCodec-Python-Windows-x64`
-- **macos-14（Python）**：PyInstaller 打包原生 `.app`（`BloatCodec-Python-macOS-native.zip`）+ 轻量启动包 → 上传 artifact `BloatCodec-Python-macOS`
+- **macos-26-intel（Python）**：PyInstaller 打包原生 `.app`（`BloatCodec-Python-macOS-native.zip`）+ 轻量启动包 → 上传 artifact `BloatCodec-Python-macOS`
 
 ## 常见问题
 

@@ -49,14 +49,15 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 | Windows 10/11 x64 (Rust 2.1.2 desktop) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Windows-x64.exe) | Double-click (no console window); opens a standalone app window directly. Close the window or click Quit in the top-right corner to exit completely |
 | Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
 | Windows 10/11 x64 (Python 2.1.2 desktop) | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-Windows-x64.exe) | Python 2.1.2 single-file exe (PyInstaller `--windowed`, no console), opens the standalone app window on double-click; no local Python needed. Accepts `--no-browser` and other flags |
+| macOS 11+ (Rust 2.1.2 universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-26-intel` (runs natively on both Intel and Apple Silicon). Unzip and double-click to open the standalone app window; unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
+| macOS 11+ (Python 2.1.2 native `.app`) | [`python/release/BloatCodec-Python-macOS-native.zip`](python/release/BloatCodec-Python-macOS-native.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-macOS-native.zip) | Native `.app` built with PyInstaller by GitHub Actions (x86_64, runs on Apple Silicon via Rosetta 2), bundled Python runtime included, no local Python required |
 | macOS 11+ (Python 2.1.2 lightweight `.app` launcher) | [`python/release/BloatCodec-Python-macOS.zip`](python/release/BloatCodec-Python-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.2/BloatCodec-Python-macOS.zip) | Launcher script + source (~82 KB), requires local `python3`; double-click `.app` to open the standalone app window. Output goes to `~/BloatCodec/output` |
 | Any platform (Rust source) | Repository source | `cargo build --release` (requires a stable Rust toolchain); binaries land in `target/release/` |
 | Any platform (Python source) | `python/` | `python python/app.py` or `python python/bloatcodec.py compress ...` (Python 3.9+, standard library only) |
 
 **How the standalone window works**: in 2.1.2 the window runs through an installed Edge or Chrome using its `--app` application mode (Windows prefers Edge, then Chrome; macOS prefers Chrome, then Edge). The window renders only the BloatCodec UI — no address bar, tabs or browser chrome. If neither Edge nor Chrome is installed, it falls back to the default browser (in that case the server stays running until you click Quit in the top-right corner). Pass `--browser` to explicitly use a regular browser tab, or `--no-browser` for headless mode.
 
-> **About the macOS builds**: this release includes the Python lightweight `.app` launcher (requires local `python3`). The native universal binary `BloatCodec-macOS.zip` and the PyInstaller native `.app` are built by the `macos-14` CI runner, which is currently cancelled by an account-level macOS runner restriction and will be added once runners recover. All macOS packages are unsigned and unnotarized: on first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
-
+> **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon); the Python edition ships both a native `.app` (PyInstaller, x86_64, bundled Python) and a lightweight launcher (needs local `python3`). CI macOS jobs use `macos-26-intel`: GitHub retired all macOS 14 images on 2026-11-02, and on free-plan accounts the Arm64 labels (`macos-15` / `macos-26` / `macos-latest`) queue indefinitely while Intel labels schedule normally. All macOS packages are unsigned and unnotarized: on first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
 > **Older releases**: available on the Releases page. Starting with v2.1.2, the Rust and Python editions share the same version number and release tag.
 ## What's new in 2.0
 
@@ -96,6 +97,7 @@ A visual redesign of the shared front end — same features and API, calmer and 
 - **Close window to quit**: the backend watches the app-window process and stops the local server and cleans the temporary profile as soon as the window closes. The top-right Quit button closes the window and stops the service too.
 - **Window polish**: added `manifest.webmanifest` (`display: standalone`), PNG icon and a compact `favicon.ico`; explicit `download` attributes on download links, and best-effort `window.close()` after quitting.
 - **No Python console + unified versions**: Python `APP_VERSION` is now `2.1.2` (same as Rust), PyInstaller uses `--windowed` (`runw.exe` bootloader, no black console), `--browser` opens a classic browser tab, and missing Edge/Chrome falls back to the default browser.
+- **CI fix**: macOS 14 runner images were retired and Arm64 labels queue indefinitely on free-plan accounts, so both macOS jobs now use `macos-26-intel`; the Rust universal `.app` and Python native `.app` build normally again.
 
 ## Features
 
@@ -393,9 +395,9 @@ python scripts/build_macos_bundle.py
 `.github/workflows/build.yml` runs on `v*` tag pushes or manual dispatch:
 
 - **windows-latest (Rust)**: `cargo test --locked` → `cargo build --release --locked` (MSVC) → uploads `BloatCodec-Windows-x64` (GUI exe + CLI exe)
-- **macos-14 (Rust)**: `cargo test --locked` → builds `aarch64-apple-darwin` and `x86_64-apple-darwin` separately and combines them with `lipo` → `scripts/bundle_macos.sh` packages the `.app` → uploads `BloatCodec-macOS`
+- **macos-26-intel (Rust)**: `cargo test --locked` → builds `aarch64-apple-darwin` and `x86_64-apple-darwin` separately and combines them with `lipo` → `scripts/bundle_macos.sh` packages the `.app` → uploads `BloatCodec-macOS`
 - **windows-latest (Python)**: PyInstaller builds `BloatCodec-Python-Windows-x64.exe` → uploads artifact `BloatCodec-Python-Windows-x64`
-- **macos-14 (Python)**: PyInstaller builds the native `.app` (`BloatCodec-Python-macOS-native.zip`) plus the lightweight launcher → uploads artifact `BloatCodec-Python-macOS`
+- **macos-26-intel (Python)**: PyInstaller builds the native `.app` (`BloatCodec-Python-macOS-native.zip`) plus the lightweight launcher → uploads artifact `BloatCodec-Python-macOS`
 
 ## FAQ
 
