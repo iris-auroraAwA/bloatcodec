@@ -42,7 +42,7 @@ fn main() {
              VALUE \"FileVersion\", \"{version}\"\n\
              VALUE \"ProductName\", \"BloatCodec\"\n\
              VALUE \"ProductVersion\", \"{version}\"\n\
-             VALUE \"LegalCopyright\", \"MIT License\"\n\
+             VALUE \"LegalCopyright\", \"MITNC-1.1\"\n\
              END\n\
              END\n\
              BLOCK \"VarFileInfo\"\n\
@@ -82,7 +82,7 @@ fn main() {
         res.set("FileDescription", "BloatCodec - intentional anti-compression tool");
         res.set("ProductVersion", env!("CARGO_PKG_VERSION"));
         res.set("FileVersion", env!("CARGO_PKG_VERSION"));
-        res.set("LegalCopyright", "MIT License");
+        res.set("LegalCopyright", "MITNC-1.1");
         if let Err(e) = res.compile() {
             println!("cargo:warning=Windows 图标资源编译失败（已跳过）：{e}");
         }

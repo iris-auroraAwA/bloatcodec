@@ -440,7 +440,7 @@ scripts\build_windows.bat
 
 ## License
 
-[MIT](LICENSE) © 2026 iris-auroraAwA
+[MITNC-1.1](LICENSE) © 2026 iris-auroraAwA
 
 ---
 

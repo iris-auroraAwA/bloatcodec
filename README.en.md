@@ -442,7 +442,7 @@ They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no
 
 ## License
 
-[MIT](LICENSE) © 2026 iris-auroraAwA
+[MITNC-1.1](LICENSE) © 2026 iris-auroraAwA
 
 ---
 

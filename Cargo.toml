@@ -4,7 +4,7 @@ version = "2.1.3"
 edition = "2021"
 rust-version = "1.74"
 description = "BloatCodec BC-1 — an intentional anti-compression tool: output is a valid gzip/zip far larger than the source"
-license = "MIT"
+license-file = "LICENSE"
 repository = "https://github.com/iris-auroraAwA/bloatcodec"
 readme = "README.md"
 
