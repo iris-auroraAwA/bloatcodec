@@ -14,6 +14,8 @@ Most compressors try to save space. BloatCodec "compresses" to **waste** it.
 
 **v2.1.3: native desktop window (Rust and Python unified on 2.1.3)** — double-clicking opens a native window owned by BloatCodec's own `.exe` / `.app` (embedded WebView2 on Windows, WKWebView on macOS). **No Edge / Chrome / Safari browser process is launched.** Closing the window stops the local server and exits the process.
 
+**v2.1.4: restrained interface motion** — the result ratio now rolls like an odometer, and buttons, drop prompts and result settling use short, locally bundled animation with a reduced-motion and static fallback. Same paper-white and orange design; no algorithm or HTTP API changes.
+
 ![Screenshot](docs/screenshot.png)
 
 ## Contents
@@ -46,7 +48,7 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 
 | Platform | File | How to use |
 |---|---|---|
-| Windows 10/11 x64 (Rust 2.1.3 desktop) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Windows-x64.exe) | Double-click (no console window); the exe opens its own native window (embedded WebView2, no browser launched). Close the window or click Quit in the top-right corner to exit completely |
+| Windows 10/11 x64 (Rust 2.1.3 release binary; build 2.1.4 from source for the preview) | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Windows-x64.exe) | Double-click (no console window); the exe opens its own native window (embedded WebView2, no browser launched). Close the window or click Quit in the top-right corner to exit completely |
 | Windows 10/11 x64 (CLI) | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/bloatcodec-cli-windows-x64.exe) | Run `bloatcodec-cli-windows-x64.exe compress ...` and other subcommands in a terminal |
 | Windows 10/11 x64 (Python 2.1.3 desktop) | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Python-Windows-x64.exe) | Python 2.1.3 single-file exe (PyInstaller `--windowed` + pywebview, no console), opens its own native window (embedded WebView2) on double-click; no local Python needed. Accepts `--no-browser` and other flags |
 | macOS 11+ (Rust 2.1.3 universal binary, arm64 + x86_64) | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release download](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-macOS.zip) | Native `.app` assembled with `lipo` by GitHub Actions on `macos-26-intel` (runs natively on both Intel and Apple Silicon). The `.app` creates its own window (embedded WKWebView); unsigned, so on first launch right-click → Open. Output goes to `~/BloatCodec/output` |
@@ -58,7 +60,7 @@ BloatCodec (algorithm codename **BC-1**) is a tool that deliberately makes a fil
 
 > **About the macOS builds**: the Rust `BloatCodec-macOS.zip` contains a real Mach-O universal binary (runs natively on both Intel and Apple Silicon); the Python edition ships a native `.app` (PyInstaller + pywebview, x86_64, bundled Python runtime). CI macOS jobs use `macos-26-intel`: GitHub retired all macOS 14 images on 2026-11-02, and on free-plan accounts the Arm64 labels (`macos-15` / `macos-26` / `macos-latest`) queue indefinitely while Intel labels schedule normally. All macOS packages are unsigned and unnotarized: on first launch, right-click → Open, or run `xattr -dr com.apple.quarantine BloatCodec.app`.
 >
-> **Older releases**: available on the Releases page. Starting with v2.1.2, the Rust and Python editions share the same version number and release tag; starting with v2.1.3 the window is the app's own native window (no browser involved).
+> **Older releases**: available on the Releases page. Starting with v2.1.2, the Rust and Python editions share the same version number and release tag; starting with v2.1.3 the window is the app's own native window (no browser involved). v2.1.4 is a front-end interaction update: the `v2.1.3` binaries in the download table remain the previous build. Rebuild from source to see 2.1.4 inside a packaged desktop app; the Python build bundles the updated `web/` folder including the new scripts.
 
 ## What's new in 2.0
 
@@ -109,6 +111,13 @@ A visual redesign of the shared front end — same features and API, calmer and 
 - **macOS app behaviour**: `LSUIElement` is removed so the `.app` shows its icon in the Dock; macOS builds continue to use `macos-26-intel` runners (Rust universal binary + Python native `.app`).
 - **Packaging**: the Python-based macOS lightweight launcher was removed; macOS ships the two native `.app` builds, and the Python edition bundles `pywebview` inside its exe / `.app`.
 
+### What's new in 2.1.4 (motion and rolling numbers)
+
+- **Feedback where the result is**: a completed ratio rolls into place as an accessible number display while preserving `×` and the original ratio label; ∞ remains static. Actions, drop targets, and newly rendered history and result panels only move around the instant that needs confirmation.
+- **Interruptible choreography**: 185 ms touch press, 340 ms click ink fade, 240 ms settle for the result header, and a 620 ms ratio layout with 560 ms digit spin and 160 ms opacity. Pointer clicks, links, download order, and native HTML drag-and-drop are unchanged.
+- **Reduced motion**: `prefers-reduced-motion: reduce` suppresses decorative motion; missing Web Animations or custom-element support falls back to static, correct values and accessible labels.
+- **Fully local**: Rust serves the bundled scripts through `include_bytes!`; Python serves `web/` from disk. No CDN, React runtime, or new engine network dependency. Docs describe the available static front end rather than adding a React stack.
+
 ## Features
 
 - **Drag & drop**: drop any file, pick GZ or ZIP output, "compress" by target size or bloat ratio
@@ -120,7 +129,7 @@ A visual redesign of the shared front end — same features and API, calmer and 
 - **Any file size**: upload, compression, verification and extraction are fully streamed; the source size is limited only by free disk space; ZIP64 kicks in automatically at ≥ 4 GiB
 - **Streaming engine**: writing, read-back verification and extraction are all streamed; memory use is independent of both source and target size
 - **Empty files are ∞**: a 0-byte source can "bloat" to any size and still extracts to 0 bytes
-- **Two editions**: Rust 2.1.3 (1.2 MB single file, zero runtime) and Python 2.1.3 (`python/`, standard library only) sharing the same version number, front end and standalone window
+- **Two editions**: Rust 2.1.4 (single executable with bundled motion scripts) and Python 2.1.4 (`python/`, standard library only) sharing the same version number, front end and standalone window
 - **Single-file distribution**: double-click on Windows; one `.app` on macOS
 
 ## How to use
@@ -178,7 +187,7 @@ bloatcodec serve --no-browser    # start server only, do not open a window/brows
 
 Equivalent commands with the Windows release builds: `BloatCodec-Windows-x64.exe serve --no-browser`, `bloatcodec-cli-windows-x64.exe compress ...`.
 
-Python 2.1.3 commands (inside `python/`):
+Python 2.1.4 commands (inside `python/`):
 
 ```bash
 python bloatcodec.py compress input.txt -o input.txt.gz --size 8M
@@ -304,7 +313,7 @@ Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 
 ```
 .
-├── Cargo.toml / Cargo.lock     # Rust package (version 2.1.3) and locked dependencies
+├── Cargo.toml / Cargo.lock     # Rust package (version 2.1.4) and locked dependencies
 ├── build.rs                    # Embeds icon and version resources on Windows
 ├── src/
 │   ├── lib.rs                  # Shared constants, human/parse_size helpers
@@ -315,7 +324,7 @@ Measured on Windows x64 (Rust 1.100.1, release build; Python 3.13 with zlib):
 │   └── bin/
 │       ├── bloatcodec.rs       # Console build (CLI + server)
 │       └── bloatcodec-gui.rs   # Windows GUI-subsystem build (no console on double-click)
-├── python/                     # Python 2.1.3 edition (feature parity with Rust)
+├── python/                     # Python 2.1.4 edition (feature parity with Rust)
 │   ├── bloatcodec.py           # BC-1 engine + CLI (streaming gz/zip, ZIP64)
 │   ├── app.py                  # Local web server (streaming uploads, dynamic disk limits)
 │   ├── run.bat                 # Quick start from source (Windows)
@@ -382,7 +391,7 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 
 > **Windows GNU toolchain note**: if you use `x86_64-pc-windows-gnu` without MinGW installed, compiling `chrono` (raw-dylib) needs `dlltool.exe` on `PATH` (e.g. from w64devkit or MSYS2). The default MSVC toolchain (Visual Studio Build Tools) needs no extra setup, and GitHub Actions `windows-latest` uses MSVC.
 
-### Python 2.1.3 edition
+### Python 2.1.4 edition
 
 Requires Python 3.9+; the desktop window depends on `pywebview` (`pip install pywebview`), and PyInstaller is needed only for packaging:
 
@@ -437,7 +446,7 @@ Right-click `BloatCodec.app` → Open → Open again; or run `xattr -dr com.appl
 **Will it eat a lot of disk space?**
 The output is exactly the target size you set (plus a temporary copy of the source during upload, removed automatically once compression finishes). Check your free space before entering a huge target, and delete outputs via "Open output folder" in the UI when done.
 
-**What is the difference between Rust 2.1.3 and Python 2.1.3?**
+**What is the difference between Rust 2.1.4 and Python 2.1.4?**
 They are feature-equivalent: same BC-1 format, streaming for any size, ZIP64, no target/ratio caps, and the same front end. The Rust build is a 1.2 MB native executable with zero runtime and is faster (1 B → 1 GiB in ~2.1 s vs ~4.7 s for Python). The Python edition lives in `python/`, uses only the standard library, is easy to read and modify, and packages into an 9.8 MB single-file exe.
 
 ## License

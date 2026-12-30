@@ -36,6 +36,36 @@ body {
 ::selection { background: var(--ink); color: #fff; }
 
 button, input { font-family: inherit; }
+button:focus-visible { outline-offset: 2px; }
+button { -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; }
+
+/* 有意义的反馈：按压只走 transform，焦点光跟随指针，不触发整页重排。 */
+.btn, .icon-btn, .seg-btn, .tabs button, .unit-seg button, .presets button, .dropzone {
+  transform-origin: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn, .icon-btn { position: relative; overflow: hidden; }
+.motion-ink {
+  position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 0;
+}
+.motion-ink > i {
+  position: absolute; top: 0; left: 0; width: 128px; height: 128px; border-radius: 50%;
+  background: var(--accent); opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+.btn > :not(.motion-ink), .icon-btn > :not(.motion-ink) { position: relative; z-index: 1; }
+.btn.primary .motion-ink > i { background: #fff; }
+.tabs { position: relative; }
+.tabs button.active { box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.unit-seg button.active { box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.icon-btn:active, .seg-btn:active, .tabs button:active, .unit-seg button:active, .presets button:active { transition-duration: 32ms; }
+.dropzone { transition: border-color 140ms cubic-bezier(.40,0,.2,1), background-color 140ms cubic-bezier(.40,0,.2,1); }
+.seg-btn, .tabs button, .unit-seg button, .presets button { transition: border-color 120ms cubic-bezier(.40,0,.2,1), background-color 120ms cubic-bezier(.40,0,.2,1), color 120ms cubic-bezier(.40,0,.2,1), box-shadow 160ms cubic-bezier(.22,1,.36,1); }
+.tabs button:focus-visible, .unit-seg button:focus-visible, .presets button:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.presets button.max:focus-visible { outline-offset: 2px; }
+.motion-result-ready { display: none; }
+.status i { box-shadow: 0 0 0 3px var(--ok-soft); }
+.status.offline i { box-shadow: 0 0 0 3px var(--accent-soft); }
 
 .hidden { display: none !important; }
 
@@ -348,15 +378,25 @@ button, input { font-family: inherit; }
 .ratio-label { font: 500 10.5px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
 .ratio-num {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 2px;
+  width: fit-content;
+  max-width: 100%;
   margin-top: 4px;
-  font: 700 42px/1 var(--mono);
+  font: 700 clamp(26px, 4.3vw, 42px)/1.05 var(--mono);
   letter-spacing: -0.03em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.ratio-num small { font-size: 21px; font-weight: 600; color: var(--ink-2); }
+.ratio-num number-flow {
+  display: inline-block;
+  font: inherit;
+  line-height: 1.08;
+  --number-flow-mask-height: 0.19em;
+  --number-flow-mask-width: 0.28em;
+}
+.ratio-num small { flex: none; font-size: 0.5em; font-weight: 600; color: var(--ink-2); }
+.ratio-num.is-infinite { letter-spacing: 0; }
 .ratio-sub { margin-top: 8px; display: flex; align-items: center; gap: 7px; font: 500 12.5px var(--mono); color: var(--ink-2); flex-wrap: wrap; }
 .ratio-sub .r-arrow { color: var(--accent); }
 .ratio-sub .r-note { font: 400 12px var(--sans); color: var(--ink-3); }
@@ -449,6 +489,10 @@ button, input { font-family: inherit; }
 /* ---------------- 历史记录 ---------------- */
 
 .history-list { display: flex; flex-direction: column; margin-top: 6px; }
+.history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.history-head > span { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.history-count { font: 600 13px var(--mono); color: var(--ink-2) !important; font-variant-numeric: tabular-nums; }
+.history-list > .empty, .history-list > .history-first { animation: none; }
 
 .history-item {
   display: flex;
@@ -558,6 +602,12 @@ button, input { font-family: inherit; }
   .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
 
+@media (max-width: 420px) {
+  .top-actions { gap: 6px; }
+  .btn.sm { padding: 6px 8px; }
+  .status { margin-right: 0; }
+}
+
 @media (max-width: 620px) {
   .topbar { padding: 16px 16px 14px; }
   .layout { padding: 16px 16px 8px; gap: 14px; }
@@ -565,6 +615,7 @@ button, input { font-family: inherit; }
   .panel { padding: 16px; }
   .format-seg { grid-template-columns: 1fr; }
   .ratio-num { font-size: 34px; }
+  .result-head .verify { min-height: 24px; }
   .bar-row { grid-template-columns: 42px 1fr 66px; }
   .toasts { left: 16px; right: 16px; bottom: 16px; }
   .toast { max-width: none; }

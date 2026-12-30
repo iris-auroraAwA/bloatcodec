@@ -22,6 +22,8 @@ pub const MAX_JOBS: usize = 40;
 const INDEX_HTML: &[u8] = include_bytes!("../web/index.html");
 const STYLE_CSS: &[u8] = include_bytes!("../web/style.css");
 const APP_JS: &[u8] = include_bytes!("../web/app.js");
+const MOTION_JS: &[u8] = include_bytes!("../web/motion.js");
+const MOTION_CONTROLLER_JS: &[u8] = include_bytes!("../web/motion-controller.js");
 const ICON_PNG: &[u8] = include_bytes!("../web/icon.png");
 const FAVICON_ICO: &[u8] = include_bytes!("../web/favicon.ico");
 const MANIFEST_JSON: &[u8] = include_bytes!("../web/manifest.webmanifest");
@@ -588,6 +590,8 @@ fn serve_static(w: &mut TcpStream, path: &str) -> Result<(), ConnError> {
         "/" | "/index.html" => (INDEX_HTML, "text/html; charset=utf-8"),
         "/style.css" => (STYLE_CSS, "text/css; charset=utf-8"),
         "/app.js" => (APP_JS, "application/javascript; charset=utf-8"),
+        "/motion.js" => (MOTION_JS, "application/javascript; charset=utf-8"),
+        "/motion-controller.js" => (MOTION_CONTROLLER_JS, "application/javascript; charset=utf-8"),
         "/icon.png" => (ICON_PNG, "image/png"),
         "/favicon.ico" => (FAVICON_ICO, "image/x-icon"),
         "/manifest.webmanifest" => (MANIFEST_JSON, "application/manifest+json; charset=utf-8"),

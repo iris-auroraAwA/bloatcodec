@@ -66,6 +66,83 @@
     }, 3600);
   }
 
+  // ---------- 结果数字与动效资源 ----------
+
+  const motionOK = () => {
+    if (!window.BloatMotion || !window.customElements) return false;
+    const Flow = customElements.get("number-flow");
+    return !!(Flow && !(document.createElement("number-flow") instanceof HTMLUnknownElement));
+  };
+
+  // 只给真正能收缩的控件挂上反馈层；保留所有按钮的原始子节点和键盘顺序。
+  function prepareMotion() {
+    if (!motionOK() || !window.BloatMotion.animate) return;
+    $$(".btn, .icon-btn").forEach((el) => {
+      if (el.querySelector(":scope > .motion-ink") || !el.animate) return;
+      const layer = document.createElement("span");
+      layer.className = "motion-ink";
+      layer.setAttribute("aria-hidden", "true");
+      layer.dataset.motionInk = "";
+      const spot = document.createElement("i");
+      layer.appendChild(spot);
+      el.prepend(layer);
+    });
+  }
+
+  // 回执和压缩按钮的忙碌状态仍用原有 label；补上 aria-busy 与键盘焦点样式。
+  const compressButton = $("#btn-compress");
+  if (compressButton) {
+    new MutationObserver(() => compressButton.setAttribute("aria-busy", String(compressButton.classList.contains("loading"))))
+      .observe(compressButton, { attributes: true, attributeFilter: ["class"] });
+    compressButton.setAttribute("aria-busy", "false");
+  }
+
+  function makeRatioDisplay(el, ratio) {
+    if (!el) return;
+    const count = el.querySelector("#ratio-count") || el.appendChild(document.createElement("span"));
+    if (!motionOK() || !Number.isFinite(ratio)) {
+      count.textContent = fmtRatio(ratio);
+      return;
+    }
+    // update() 前先设置位数与区域，不让它闪出默认值或默认英文分组；保留 × 单位。
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", `膨胀倍率 ${fmtRatio(ratio)} 倍`);
+    const display = document.createElement("number-flow");
+    display.style.fontSize = "inherit";
+    display.style.fontWeight = "inherit";
+    display.style.letterSpacing = "inherit";
+    count.remove();
+    let unit = el.querySelector(":scope > small");
+    if (!unit) {
+      unit = document.createElement("small");
+      unit.textContent = "×";
+    }
+    unit.remove();
+    display.setAttribute("aria-hidden", "true");
+    display.setAttribute("aria-live", "off");
+    display.locales = "en-US";
+    display.format = { useGrouping: true, minimumFractionDigits: 0, maximumFractionDigits: ratio >= 100 ? 0 : ratio >= 10 ? 1 : 2 };
+    display.transformTiming = { duration: 620, easing: "cubic-bezier(0.22,1,0.36,1)" };
+    display.spinTiming = { duration: 560, easing: "cubic-bezier(0.22,1,0.36,1)" };
+    display.opacityTiming = { duration: 160, easing: "cubic-bezier(0.40,0,.2,1)" };
+    display.respectMotionPreference = true;
+    display.trend = 1;
+    el.appendChild(display);
+    el.appendChild(unit);
+    // 终点先可读，再由 NumberFlow 逐位滚入真实比率；重渲染时直接定位。
+    display.update(ratio);
+    if (!el.dataset.shown) {
+      el.dataset.shown = "1";
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      display.update(0);
+      requestAnimationFrame(() => {
+        if (display.isConnected) display.update(ratio);
+      });
+    }
+    // 保证重渲染只读、布局已落盘。不支持动态位宽的 WebView 用格式化终值兜底。
+    if (display.scrollWidth < 1) el.querySelector("span")?.replaceChildren(document.createTextNode(fmtRatio(ratio)));
+  }
+
   // ---------- 目标体积与预估 ----------
 
   function targetBytes() {
@@ -261,7 +338,7 @@
   async function startCompress() {
     if (state.busy || !state.file) return;
     const target = targetBytes();
-    if (!(target > 0) || target > state.maxTarget) {
+    if (!(target > 0) || target > targetLimit()) {
       updateEstimate();
       return;
     }
@@ -297,21 +374,7 @@
   }
 
   function animateCount(el, target) {
-    if (!el) return;
-    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || !Number.isFinite(target)) {
-      el.textContent = fmtRatio(target);
-      return;
-    }
-    const duration = 900;
-    const t0 = performance.now();
-    const ease = (t) => 1 - Math.pow(1 - t, 3);
-    const step = (now) => {
-      const p = Math.min(1, (now - t0) / duration);
-      el.textContent = fmtRatio(target * ease(p));
-      if (p < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    if (el) makeRatioDisplay(el, target);
   }
 
   function renderResult(job) {
@@ -336,7 +399,7 @@
       <div class="result-head">
         <div class="result-main">
           <div class="ratio-label">膨胀倍率</div>
-          <div class="ratio-num"><span id="ratio-count">0</span><small>×</small></div>
+          <div class="ratio-num${infinite ? ' is-infinite' : ''}" id="result-ratio" role="img" aria-label="膨胀倍率 ${infinite ? "∞" : fmtRatio(job.ratio)} 倍"><span id="ratio-count">${infinite ? "∞" : esc(fmtRatio(job.ratio))}</span><small>×</small></div>
           <div class="ratio-sub">${fmtBytes(job.sourceSize)} <span class="r-arrow">→</span> ${fmtBytes(job.outputSize)}${ratioNote}</div>
         </div>
         ${verify}
@@ -364,19 +427,14 @@
         <button class="btn ghost sm" type="button" data-reveal="${job.id}">${ICON.folder}<span>在文件夹中显示</span></button>
       </div>
       <p class="saved-path" title="${esc(job.savedPath)}">已保存至 ${esc(job.savedRel)}</p>`;
-
+    prepareMotion();
     card.classList.remove("hidden");
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         $$(".bar-fill", card).forEach((el) => { el.style.width = `${el.dataset.w}%`; });
       });
     });
-    if (infinite) {
-      const el = $("#ratio-count");
-      if (el) el.textContent = "∞";
-    } else {
-      animateCount($("#ratio-count"), job.ratio);
-    }
+    if (!infinite) animateCount($("#result-ratio"), job.ratio);
     card.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
@@ -432,11 +490,16 @@
 
   function renderHistory(jobs) {
     const list = $("#history-list");
+    const total = jobs.length;
+    const count = $("#history-count");
+    if (count) count.textContent = `${total} 条`;
     if (!jobs.length) {
-      list.innerHTML = '<div class="empty">还没有记录，先压一个文件试试</div>';
+      list.innerHTML = '<div class="empty history-first">还没有记录，先压一个文件试试</div>';
       return;
     }
-    list.innerHTML = jobs.slice(0, 12).map((job) => {
+    const fragment = document.createDocumentFragment();
+    const proxy = document.createElement("div");
+    proxy.innerHTML = jobs.slice(0, 12).map((job) => {
       const actions = `
         <a class="icon-btn" href="${job.downloadUrl}" download="${esc(job.outputName)}" title="下载" aria-label="下载 ${esc(job.outputName)}">${ICON.download}</a>
         <button class="icon-btn" type="button" data-reveal="${job.id}" title="在文件夹中显示" aria-label="在文件夹中显示">${ICON.folder}</button>`;
@@ -452,6 +515,15 @@
         <div class="hi-main"><strong title="${esc(job.outputName)}">${esc(job.outputName)}</strong><span>还原 ${fmtBytes(job.outputSize)} · ${esc(job.time)}</span></div>
         ${actions}</div>`;
     }).join("");
+    while (proxy.firstElementChild) fragment.appendChild(proxy.firstElementChild);
+    list.replaceChildren(fragment);
+    prepareMotion();
+    const fresh = list.firstElementChild;
+    const M = window.BloatMotion;
+    if (fresh && M && M.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // 只给刚生成的那一行反馈位置，不做整列重排或依次飘入造成扫视延迟。
+      try { M.animate(fresh, { y: [-5, 0], opacity: [0.55, 1] }, { duration: 0.20, ease: M.curves.glide }); } catch (_) { /* 静态列表仍可用 */ }
+    }
   }
 
   // ---------- 事件绑定 ----------
@@ -566,6 +638,8 @@
 
   // ---------- 初始化 ----------
 
+  prepareMotion();
+  document.documentElement.dataset.motion = motionOK() && window.BloatMotion.animate ? "on" : "fallback";
   updateLimitUI();
   updateEstimate();
   loadHistory();

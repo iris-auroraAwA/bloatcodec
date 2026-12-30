@@ -1,5 +1,9 @@
 fn main() {
     println!("cargo:rerun-if-changed=assets/icon.ico");
+    for asset in ["index.html", "style.css", "app.js", "motion.js", "motion-controller.js",
+                  "icon.png", "favicon.ico", "manifest.webmanifest"] {
+        println!("cargo:rerun-if-changed=web/{asset}");
+    }
     println!("cargo:rerun-if-env-changed=WINDRES");
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();

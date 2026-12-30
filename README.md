@@ -14,6 +14,8 @@
 
 **v2.1.3：原生桌面窗口（Rust 与 Python 统一 2.1.3）** —— 双击后由 BloatCodec 自己的 exe / `.app` 直接弹出原生窗口（Windows 内嵌 WebView2，macOS 内嵌 WKWebView），**不启动 Edge / Chrome / Safari 等浏览器**；关闭窗口即自动停止本地服务并退出进程。
 
+**v2.1.4：有节制的界面反馈** —— 倍率结果改用数字滚动，按钮、拖入提示和结果归位使用本地内嵌的短动画，支持减弱动态和降级；沿用现有纸白与橙色，不改算法和 HTTP API。
+
 ![界面截图](docs/screenshot.png)
 
 ## 目录
@@ -23,6 +25,7 @@
 - [2.0 有什么变化](#20-有什么变化)
 - [2.1 有什么变化](#21-有什么变化)
 - [2.1.3 原生桌面窗口](#213-原生桌面窗口不调用浏览器)
+- [2.1.4 轻量反馈与数字滚动](#214-轻量反馈与数字滚动)
 - [功能特性](#功能特性)
 - [使用说明](#使用说明)
 - [命令行用法](#命令行用法)
@@ -47,7 +50,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 
 | 平台 | 文件 | 使用方式 |
 |---|---|---|
-| Windows 10/11 x64（Rust 2.1.3 桌面版） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Windows-x64.exe) | 双击运行（无控制台窗口），由 exe 自己弹出原生窗口（内嵌 WebView2，不启动浏览器）；关闭窗口或点右上角「退出」即完全退出 |
+| Windows 10/11 x64（Rust 2.1.3 发布包；2.1.4 预览由源码构建） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Windows-x64.exe) | 双击运行（无控制台窗口），由 exe 自己弹出原生窗口（内嵌 WebView2，不启动浏览器）；关闭窗口或点右上角「退出」即完全退出 |
 | Windows 10/11 x64（命令行） | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/bloatcodec-cli-windows-x64.exe) | 在终端里执行 `bloatcodec-cli-windows-x64.exe compress ...` 等子命令 |
 | Windows 10/11 x64（Python 2.1.3 桌面版） | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Python-Windows-x64.exe) | Python 2.1.3 单文件 exe（PyInstaller `--windowed` + pywebview，无控制台），双击弹出原生窗口（内嵌 WebView2），无需本机安装 Python；也可加 `--no-browser` 等参数 |
 | macOS 11+（Rust 2.1.3 通用二进制 arm64 + x86_64） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-macOS.zip) | GitHub Actions 在 `macos-26-intel` 上用 `lipo` 合成的原生 `.app`（Intel 与 Apple Silicon 都能原生运行）；窗口由 `.app` 自己创建（内嵌 WKWebView），未签名首次打开请右键 →「打开」；输出目录 `~/BloatCodec/output` |
@@ -59,7 +62,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 
 > **macOS 版说明**：Rust 版 `BloatCodec-macOS.zip` 内含真正的 Mach-O 通用二进制（Intel 与 Apple Silicon 都能原生运行）；Python 版提供原生 `.app`（PyInstaller + pywebview，x86_64，内置 Python 运行时）。CI 的 macOS job 使用 `macos-26-intel`（GitHub 已于 2026-11-02 退役 macOS 14 镜像；免费账号下 Arm64 标签 `macos-15` / `macos-26` / `macos-latest` 会长时间排队，Intel 标签可正常调度）。所有 macOS 包都未做 Apple 公证 / 签名，首次打开若被 Gatekeeper 拦截：右键 →「打开」，或执行 `xattr -dr com.apple.quarantine BloatCodec.app`。
 >
-> **历史版本**：旧版可在 Releases 页面下载；v2.1.1（Rust）与 Python 1.1.1 源码分别对应标签 `v2.1.1` / `v1.1.1`。从 v2.1.2 起 Rust 版与 Python 版统一使用同一版本号、同一个 Release；v2.1.3 起窗口改为应用自身的原生窗口（不再调用浏览器）。
+> **历史版本**：旧版可在 Releases 页面下载；v2.1.1（Rust）与 Python 1.1.1 源码分别对应标签 `v2.1.1` / `v1.1.1`。从 v2.1.2 起 Rust 版与 Python 版统一使用同一版本号、同一个 Release；v2.1.3 起窗口改为应用自身的原生窗口（不再调用浏览器）。v2.1.4 是前端交互更新，下载表中的 `v2.1.3` 二进制仍是上一版；要在打包应用里体验 2.1.4，请从源码构建，Python 打包目录会随 `web/` 一并带上新增脚本。
 
 ## 2.0 有什么变化
 
@@ -109,6 +112,15 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 - **macOS 应用形态**：移除 `LSUIElement`，`.app` 在 Dock 中正常显示应用图标；macOS 构建继续使用 `macos-26-intel` runner（Rust 通用二进制 + Python 原生 `.app`）。
 - **打包**：移除需要本机 Python 的 macOS 轻量启动包，macOS 只提供两个原生 `.app`；Python 版依赖 `pywebview`（已随 exe / `.app` 打包）。
 
+### 2.1.4 轻量反馈与数字滚动
+
+- **只给结果反馈，不装饰整页**：压缩完成后的倍率以数字位滚动显示，保留 `×` 和供读屏读出的原始比率；历史区可读地显示最新条数，空文件仍显示 `∞`。
+- **局部而动，且能被打断**：触屏按下为 185 ms 的微压缩，指针点击的波纹在 340 ms 内淡出；文件拖入只强调落点，打包结果写入后才让结论区归位。不动文件选择、按钮名称、下载顺序或原有用例行为。
+- **固定节奏**：短位移使用 `cubic-bezier(0.22, 1, 0.36, 1)`，数字布局为 620 ms，位内旋转 560 ms，透明度 160 ms；按钮波纹采用 `cubic-bezier(0.40, 0, 0.80, 0.60)`，结果区移动 240 ms。
+- **减弱动态和静态降级**：遵守系统 `prefers-reduced-motion`，不播放装饰动画；禁用 Web Animations 或自定义元素时保留原有的提交、压缩、校验、下载和 `aria` 文本终值。
+- **无新运行时所需网络**：Rust 服务直接内嵌附加 JS，Python 服务从本地 `web/` 提供；不调用 CDN，也不需要 Node 或 React 运行。切换页面或开启减弱动态时会停止未完成动画。
+- **参考的组件**：`motion` 的 `animate` / 曲线编排，`number-flow` 的独立 Web Component，`bezier-easing` 的三次贝塞尔求解。为匹配纯静态前端，没有引入 React 专用组件、dnd 拖拽框架或整页特效；原有原生文件拖放仍在使用。
+
 ## 功能特性
 
 - **拖拽即用**：拖入任意文件，选择 GZ / ZIP 输出格式，按目标体积或膨胀倍率“压缩”
@@ -120,7 +132,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 - **任意大小文件**：上传、压缩、校验、解压全程流式，源文件大小只受磁盘剩余空间限制；ZIP 模式 ≥ 4 GiB 自动 ZIP64
 - **流式引擎**：写出、回读校验、解压全部流式处理，内存占用与源文件大小、目标体积都无关
 - **空文件倍率 ∞**：0 字节源文件可以“膨胀”到任意体积，解压后仍是 0 字节
-- **双版本**：Rust 2.1.3（单文件约 1.2 MB、零运行时）与 Python 2.1.3（`python/`，引擎标准库零依赖），统一版本号、共享同一份前端与独立应用窗口
+- **双版本**：Rust 2.1.4（前端增加内嵌动效脚本）与 Python 2.1.4（`python/`，引擎标准库零依赖），统一版本号、共享同一份前端与独立应用窗口
 - **单文件分发**：Windows 双击即用；macOS 一个 `.app` 搞定
 
 ## 使用说明
@@ -178,7 +190,7 @@ bloatcodec serve --no-browser    # 只启动本地服务，不打开窗口/浏�
 
 Windows 发布版对应命令：`BloatCodec-Windows-x64.exe serve --no-browser`、`bloatcodec-cli-windows-x64.exe compress ...`。
 
-Python 2.1.3 版命令（`python/` 目录）：
+Python 2.1.4 版命令（`python/` 目录）：
 
 ```bash
 python bloatcodec.py compress input.txt -o input.txt.gz --size 8M
@@ -302,7 +314,7 @@ flowchart LR
 
 ```
 .
-├── Cargo.toml / Cargo.lock     # Rust 包定义（版本 2.1.3）与依赖锁定
+├── Cargo.toml / Cargo.lock     # Rust 包定义（版本 2.1.4）与依赖锁定
 ├── build.rs                    # Windows 下嵌入图标与版本信息资源
 ├── src/
 │   ├── lib.rs                  # 公共常量、human/parse_size 等小工具
@@ -313,7 +325,7 @@ flowchart LR
 │   └── bin/
 │       ├── bloatcodec.rs       # 控制台版（CLI + 服务）
 │       └── bloatcodec-gui.rs   # Windows GUI 子系统版（双击不弹控制台）
-├── python/                     # Python 2.1.3 版（与 Rust 版功能对齐）
+├── python/                     # Python 2.1.4 版（与 Rust 版功能对齐）
 │   ├── bloatcodec.py           # BC-1 引擎 + CLI（流式 gz/zip、ZIP64）
 │   ├── app.py                  # 原生桌面窗口 + 本地服务（pywebview，流式上传、动态磁盘限制）
 │   ├── run.bat                 # 源码方式启动（Windows）
@@ -322,7 +334,10 @@ flowchart LR
 ├── web/                        # 共享前端（Rust / Python 共用，动态版本徽标与引擎名称）
 │   ├── index.html
 │   ├── style.css
-│   └── app.js
+│   ├── app.js
+│   ├── motion.js               # 本地内嵌的 Motion / NumberFlow / bezier-easing 运行时代码
+│   ├── motion-controller.js    # 反馈节奏与可中断控制
+│   └── THIRD_PARTY_NOTICES.md  # 第三方许可见闻
 ├── assets/                     # 应用图标（png / ico / icns）
 ├── scripts/
 │   ├── build_windows.bat       # 一键构建并复制 Windows 发布二进制
@@ -380,7 +395,7 @@ bash scripts/bundle_macos.sh dist/bloatcodec dist/BloatCodec-macOS.zip
 
 > **Windows GNU 工具链提示**：如果本机使用 `x86_64-pc-windows-gnu` 工具链且没有安装 MinGW，编译 `chrono`（raw-dylib）需要 PATH 中有 `dlltool.exe`（可来自 w64devkit / MSYS2）；使用默认的 MSVC 工具链（Visual Studio Build Tools）则无需额外配置。GitHub Actions 的 `windows-latest` 使用 MSVC 工具链。
 
-### Python 2.1.3 版
+### Python 2.1.4 版
 
 需要 Python 3.9+；桌面窗口依赖 `pywebview`（`pip install pywebview`），打包 exe 时需要 PyInstaller：
 
@@ -435,7 +450,7 @@ scripts\build_windows.bat
 **会占用很多磁盘吗？**
 产物就是你设定的目标体积（加上上传时的源文件临时副本，压缩完成后会自动删除）。填很大的目标体积前请确认磁盘空间，生成后可在界面「打开输出文件夹」中手动删除。
 
-**Rust 2.1.3 和 Python 2.1.3 有什么区别？**
+**Rust 2.1.4 和 Python 2.1.4 有什么区别？**
 功能一致：同一套 BC-1 格式、流式任意大小、ZIP64、体积/倍率不设上限、同一份前端界面。Rust 版是单文件 1.2 MB 原生程序、零运行时、速度更快（1 B → 1 GiB 约 2.1 s，Python 版约 4.7 s）；Python 版在 `python/` 目录、只依赖标准库，便于阅读和修改，打包 exe 约 9.8 MB。
 
 ## License
