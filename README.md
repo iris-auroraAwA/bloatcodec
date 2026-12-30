@@ -50,11 +50,11 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 
 | 平台 | 文件 | 使用方式 |
 |---|---|---|
-| Windows 10/11 x64（Rust 2.1.3 发布包；2.1.4 预览由源码构建） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Windows-x64.exe) | 双击运行（无控制台窗口），由 exe 自己弹出原生窗口（内嵌 WebView2，不启动浏览器）；关闭窗口或点右上角「退出」即完全退出 |
-| Windows 10/11 x64（命令行） | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/bloatcodec-cli-windows-x64.exe) | 在终端里执行 `bloatcodec-cli-windows-x64.exe compress ...` 等子命令 |
-| Windows 10/11 x64（Python 2.1.3 桌面版） | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Python-Windows-x64.exe) | Python 2.1.3 单文件 exe（PyInstaller `--windowed` + pywebview，无控制台），双击弹出原生窗口（内嵌 WebView2），无需本机安装 Python；也可加 `--no-browser` 等参数 |
-| macOS 11+（Rust 2.1.3 通用二进制 arm64 + x86_64） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-macOS.zip) | GitHub Actions 在 `macos-26-intel` 上用 `lipo` 合成的原生 `.app`（Intel 与 Apple Silicon 都能原生运行）；窗口由 `.app` 自己创建（内嵌 WKWebView），未签名首次打开请右键 →「打开」；输出目录 `~/BloatCodec/output` |
-| macOS 11+（Python 2.1.3 原生 `.app`） | [`python/release/BloatCodec-Python-macOS-native.zip`](python/release/BloatCodec-Python-macOS-native.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.3/BloatCodec-Python-macOS-native.zip) | PyInstaller + pywebview 构建的原生 `.app`（x86_64，Apple Silicon 经 Rosetta 2 运行），窗口由 `.app` 自己创建（内嵌 WKWebView），内置 Python 运行时，无需本机 Python |
+| Windows 10/11 x64（Rust 2.1.4 桌面版） | [`release/BloatCodec-Windows-x64.exe`](release/BloatCodec-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.4/BloatCodec-Windows-x64.exe) | 双击运行（无控制台窗口），由 exe 自己弹出原生窗口（内嵌 WebView2，不启动浏览器）；关闭窗口或点右上角「退出」即完全退出 |
+| Windows 10/11 x64（命令行） | [`release/bloatcodec-cli-windows-x64.exe`](release/bloatcodec-cli-windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.4/bloatcodec-cli-windows-x64.exe) | 在终端里执行 `bloatcodec-cli-windows-x64.exe compress ...` 等子命令 |
+| Windows 10/11 x64（Python 2.1.4 桌面版） | [`python/release/BloatCodec-Python-Windows-x64.exe`](python/release/BloatCodec-Python-Windows-x64.exe) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.4/BloatCodec-Python-Windows-x64.exe) | Python 2.1.4 单文件 exe（PyInstaller `--windowed` + pywebview，无控制台），双击弹出原生窗口（内嵌 WebView2），无需本机安装 Python；也可加 `--no-browser` 等参数 |
+| macOS 11+（Rust 2.1.4 通用二进制 arm64 + x86_64） | [`release/BloatCodec-macOS.zip`](release/BloatCodec-macOS.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.4/BloatCodec-macOS.zip) | GitHub Actions 在 `macos-26-intel` 上用 `lipo` 合成的原生 `.app`（Intel 与 Apple Silicon 都能原生运行）；窗口由 `.app` 自己创建（内嵌 WKWebView），未签名首次打开请右键 →「打开」；输出目录 `~/BloatCodec/output` |
+| macOS 11+（Python 2.1.4 原生 `.app`） | [`python/release/BloatCodec-Python-macOS-native.zip`](python/release/BloatCodec-Python-macOS-native.zip) · [Release 下载](https://github.com/iris-auroraAwA/bloatcodec/releases/download/v2.1.4/BloatCodec-Python-macOS-native.zip) | PyInstaller + pywebview 构建的原生 `.app`（x86_64，Apple Silicon 经 Rosetta 2 运行），窗口由 `.app` 自己创建（内嵌 WKWebView），内置 Python 运行时，无需本机 Python |
 | 任意平台（Rust 源码） | 仓库源码 | `cargo build --release`（需要 stable Rust 工具链；Windows / macOS 使用系统内嵌 WebView，不启动浏览器） |
 | 任意平台（Python 源码） | `python/` | `pip install pywebview` 后 `python python/app.py`，或 `python python/bloatcodec.py compress ...`（引擎只用标准库，需要 Python 3.9+） |
 
@@ -62,7 +62,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 
 > **macOS 版说明**：Rust 版 `BloatCodec-macOS.zip` 内含真正的 Mach-O 通用二进制（Intel 与 Apple Silicon 都能原生运行）；Python 版提供原生 `.app`（PyInstaller + pywebview，x86_64，内置 Python 运行时）。CI 的 macOS job 使用 `macos-26-intel`（GitHub 已于 2026-11-02 退役 macOS 14 镜像；免费账号下 Arm64 标签 `macos-15` / `macos-26` / `macos-latest` 会长时间排队，Intel 标签可正常调度）。所有 macOS 包都未做 Apple 公证 / 签名，首次打开若被 Gatekeeper 拦截：右键 →「打开」，或执行 `xattr -dr com.apple.quarantine BloatCodec.app`。
 >
-> **历史版本**：旧版可在 Releases 页面下载；v2.1.1（Rust）与 Python 1.1.1 源码分别对应标签 `v2.1.1` / `v1.1.1`。从 v2.1.2 起 Rust 版与 Python 版统一使用同一版本号、同一个 Release；v2.1.3 起窗口改为应用自身的原生窗口（不再调用浏览器）。v2.1.4 是前端交互更新，下载表中的 `v2.1.3` 二进制仍是上一版；要在打包应用里体验 2.1.4，请从源码构建，Python 打包目录会随 `web/` 一并带上新增脚本。
+> **历史版本**：旧版可在 Releases 页面下载；v2.1.1（Rust）与 Python 1.1.1 源码分别对应标签 `v2.1.1` / `v1.1.1`。从 v2.1.2 起 Rust 版与 Python 版统一使用同一版本号、同一个 Release；v2.1.3 起窗口改为应用自身的原生窗口（不再调用浏览器）。v2.1.4 是前端交互更新（倍率数字滚动、本地内嵌短动画、减弱动态降级），Rust 与 Python 的 2.1.4 安装包均已发布，算法与 HTTP API 不变。
 
 ## 2.0 有什么变化
 
@@ -92,7 +92,7 @@ BloatCodec（算法代号 **BC-1**）是一个故意把文件“压缩”得更�
 - **Python 1.1.0**：`python/` 下的 Python 版同步升级到 1.1.0（流式引擎、ZIP64、无上限、共享前端），单文件 exe 约 9.8 MB；`bloatcodec.py` 与 `app.py` 的命令行/接口与 Rust 版保持一致。
 - **共享前端**：版本徽标与引擎名称（Rust / Python）由 `/api/status` 动态填充，同一份 `web/` 同时服务 Rust 与 Python 两个版本。
 
-### 2.1.1 / Python 2.1.3 界面更新
+### 2.1.1 / Python 1.1.1 界面更新
 
 重做了共享前端的视觉：中性米白底、发丝级 1px 边框代替阴影、等宽数字、单一克制的橙色点缀，去掉波点背景、光晕渐变、`01/02/03` 步骤徽章、装饰性胶囊标签和深色大结果卡；文案收敛（去掉营销式描述），预设与加载提示更朴素。功能与 API 完全不变。
 
@@ -290,9 +290,9 @@ flowchart LR
 | 4.4 GB 源文件 → 8 MiB `.gz`（CLI） | 约 11.7 s（含回读校验）；`gzip -t` 通过、`gzip -dc` 还原 4,400,000,000 B |
 | 4.4 GB 源文件 → 8 MiB `.zip`（CLI，ZIP64） | 约 11 s；`bsdtar` / `unzip -t` / Python `zipfile` 均读出 4,400,000,000 B；Web API 解压还原 4.4 GB（约 30 s，磁盘写入受限） |
 | 界面全流程（无头 Chrome，600 MiB 大文件） | 选择 600 MiB 文件 → 压成 8 MiB → 界面解压还原 600 MiB，无 JS 报错，390px 移动端无横向溢出 |
-| Python 2.1.3：1 B → 1 GiB `.gz`（Web API） | 1,073,741,824×，约 4.7 s（含回读校验） |
-| Python 2.1.3：600 MiB → 8 MiB（Web API 流式上传） | gz 压缩+校验 3.7 s、zip 4.0 s；gzip / unzip / bsdtar 校验一致 |
-| Python 2.1.3：4.4 GB → 8 MiB（CLI） | gz 约 52 s、ZIP64 zip 约 35 s（含校验）；`gzip -t` / `bsdtar` / `unzip -t` / Python `zipfile` 读取 4,400,000,000 B 一致 |
+| Python 2.1.3 历史实测：1 B → 1 GiB `.gz`（Web API） | 1,073,741,824×，约 4.7 s（含回读校验） |
+| Python 2.1.3 历史实测：600 MiB → 8 MiB（Web API 流式上传） | gz 压缩+校验 3.7 s、zip 4.0 s；gzip / unzip / bsdtar 校验一致 |
+| Python 2.1.3 历史实测：4.4 GB → 8 MiB（CLI） | gz 约 52 s、ZIP64 zip 约 35 s（含校验）；`gzip -t` / `bsdtar` / `unzip -t` / Python `zipfile` 读取 4,400,000,000 B 一致 |
 | 界面全流程（无头 Chrome，Python 1.1.1 历史实测） | 徽标 v1.1.1、Python 引擎在线、1 GB 预设、1,000,000×、解压验证、磁盘极限预设全部通过，无 JS 报错 |
 | 二进制体积 | Rust `BloatCodec-Windows-x64.exe` **1.2 MB**；Python `BloatCodec-Python-Windows-x64.exe` **9.8 MB**（内置 Python 运行时） |
 
@@ -459,4 +459,4 @@ scripts\build_windows.bat
 
 ---
 
-<sub>BloatCodec BC-1 · Rust v2.1.3 / Python v2.1.3 · 仅供娱乐与学习：它是一份关于「压缩格式冗余可以有多大」的工程玩笑，请勿用于任何恶意目的。</sub>
+<sub>BloatCodec BC-1 · Rust v2.1.4 / Python v2.1.4 · 仅供娱乐与学习：它是一份关于「压缩格式冗余可以有多大」的工程玩笑，请勿用于任何恶意目的。</sub>
